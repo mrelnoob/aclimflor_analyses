@@ -63,24 +63,41 @@ nfi_flora <- read.NFIdataset("FLORE", zip_file)
 
 ### To handle the variables involved in the initial exclusion criteria__________
 nfi_plots |> dplyr::mutate(
-  datepoint = as.factor(datepoint),
   visite = as.factor(visite),
-  datepoint = as.factor(datepoint),
   rad13 = as.factor(rad13),
-  nincid = factor(nincid, ordered = TRUE, levels = c("0", "1", "2", "3" , "4", "5")),
-  incid = factor(incid, ordered = TRUE, levels = c("0", "1", "2", "3" , "4")),
-  gest = factor(gest, ordered = TRUE, levels = c("0", "1", "2")),
-  def5 = factor(def5, ordered = TRUE, levels = c("0", "1", "2", "3" , "4", "5"))) |> 
-    dplyr::select(!(dist:orniere)) -> nfi_plots 
+  plisi = as.factor(plisi),
+  cslisi = as.factor(cslisi),
+  tm2 = as.factor(tm2),
+  tform = as.factor(tform),
+  andain = as.factor(andain),
+  sfo = as.factor(sfo),
+  dc = as.factor(dc),
+  cam = as.factor(cam),
+  incid = factor(incid, ordered = TRUE, levels = c("0", "1", "2", "3", "4"))) |> 
+    dplyr::select(campagne:ser, # ID and location variables (+ visite).
+                  csa, integr, uta1, utip, incid, dc, # Selection variables.
+                  plisi, cslisi, tm2, tform, andain, # Landscape variables.
+                  sver, sfo, # Forest structure variables.
+                  cam) -> nfi_plots # Forest closure variables.
+ 
 
 
-### Selecting the 2020-2025 campaign only_______________________________________
-nfi_plots |> dplyr::filter(campagne %in% c("2021", "2022", "2023", "2024", "2025") &
-                             visite == 1) -> nfi_plots2
-summary(nfi_plots2) # It yields 31,357 plots. Some IDP (i.e. IDs) start with numbers that 
-# do not match the given campaign year (y). Those are plots that were not wooded 5 years 
-# ago but now are wooded, and so they have now been sampled (in year y) but are given the 
+### Selection step n°1__________________________________________________________
+nfi_plots |> dplyr::filter(visite == 1, # Selects plots with complete survey protocol.
+                           csa %in% c(1, 2, 3, 4L, 5), # Drops plots in heath, meadows, and
+                           # unvegetated landcovers.
+                           !(dc %in% c(1, 2, 3, 4)) # Drops plots that were clear-cut in the
+                           # last 5 years.
+                           ) -> nfi_plots2
+summary(nfi_plots2) # It yields 119,800 plots. Some IDP (i.e. IDs) start with numbers that 
+# do not match the given campaign year (y). Those are plots that were not wooded 5 years
+# ago but now are wooded, and so they have now been sampled (in year y) but are given the
 # IDP for the first part of the campaign (y-5).
+
+get.NFImetadata_2025("dc")
+summary(nfi_plots$dc)
+
+
 
 
 
