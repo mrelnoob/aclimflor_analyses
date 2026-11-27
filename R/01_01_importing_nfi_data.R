@@ -46,7 +46,7 @@ read.NFIdataset <- function (filename, zipfile) { # Custom function to import NF
 nfi_plots <- read.NFIdataset("PLACETTE", zip_file)
 nfi_flora <- read.NFIdataset("FLORE", zip_file)
 # nfi_trees <- read.NFIdataset("ARBRE", zip_file)
-# nfi_ecology <- read.NFIdataset("ECOLOGIE", zip_file)
+nfi_ecology <- read.NFIdataset("ECOLOGIE", zip_file)
 # nfi_covers <- read.NFIdataset("COUVERT", zip_file)
 
 
@@ -61,7 +61,9 @@ nfi_flora <- read.NFIdataset("FLORE", zip_file)
 ### .... 1.1.1. Plot data ----
 # ____________________________
 
-### To handle the variables involved in the initial exclusion criteria__________
+### ...... 1.1.1.1. Import ---------------------------------------------------
+# ============================================================================ #
+
 nfi_plots |> dplyr::mutate(
   visite = as.factor(visite),
   rad13 = as.factor(rad13),
@@ -82,34 +84,78 @@ nfi_plots |> dplyr::mutate(
  
 
 
-### Selection step n°1__________________________________________________________
+### ...... 1.1.1.1. STEP_1. Plot selection based on plot variables -----------
+# ============================================================================ #
+
 nfi_plots |> dplyr::filter(visite == 1, # Selects plots with complete survey protocol.
                            csa %in% c(1, 2, 3, 4L, 5), # Drops plots in heath, meadows, and
                            # unvegetated landcovers.
                            !(dc %in% c(1, 2, 3, 4)) # Drops plots that were clear-cut in the
                            # last 5 years.
-                           ) -> nfi_plots2
-summary(nfi_plots2) # It yields 119,800 plots. Some IDP (i.e. IDs) start with numbers that 
+                           ) -> nfi_plots1
+summary(nfi_plots1) # It yields 119,800 plots. Some IDP (i.e. IDs) start with numbers that 
 # do not match the given campaign year (y). Those are plots that were not wooded 5 years
 # ago but now are wooded, and so they have now been sampled (in year y) but are given the
 # IDP for the first part of the campaign (y-5).
 
-get.NFImetadata_2025("dc")
-summary(nfi_plots$dc)
 
 
+# _______________________________
+### .... 1.1.2. Ecology data ----
+# _______________________________
+
+### ...... 1.1.2.1. Import ---------------------------------------------------
+# ============================================================================ #
+
+nfi_ecology |> dplyr::mutate(
+  obsdate = as.factor(obsdate),
+  obsveget = as.factor(obsveget),
+  obstopo = as.factor(obstopo),
+  topo = as.factor(topo),
+  obsriv = as.factor(obsriv),
+  obsriv2 = as.factor(obsriv2),
+  typriv = as.factor(typriv),
+  obschemin = as.factor(obschemin),
+  tsol = as.factor(tsol),
+  obsprof = as.factor(obsprof),
+  roche = as.factor(roche),
+  obshydr = as.factor(obshydr)) |> 
+  dplyr::select(
+    campagne, idp, # ID variables.
+    dateeco, obsdate, obsveget, obstopo, mousse, # Selection variables.
+    obsriv, obsriv2, typriv, obschemin, # Landscape variables.
+    lign1, lign2, # Forest structure variables.
+    topo, expo, masque, msud, pent2, # Topographical variables.
+    tsol, prof1, prof2, obsprof, text1, text2, obspedo, roche, affroc, cai40, 
+    pgley, obshydr, # Pedological variables.
+  ) -> nfi_ecology
+
+
+
+### ...... 1.1.2.2. STEP_2. Plot selection based on ecology variables --------
+# ============================================================================ #
+
+nfi_plots2 <- dplyr::left_join(x = nfi_plots1, y = nfi_ecology, 
+                       by = "idp", keep = TRUE,
+                       relationship = "one-to-one") # To tell {dplyr} that each row in X
+# should only match one row in y.
+summary(nfi_plots2)
+
+
+
+summary(nfi_ecology$obshydr)
+get.NFImetadata_2025("obshydr")
 
 
 
 # _________________________________
-### .... 1.1.2. Floristic data ----
+### .... 1.1.XXX. Floristic data ----
 # _________________________________
 
 ### To handle the variables involved in the initial exclusion criteria__________
 nfi_flora |> dplyr::mutate(
   cd_ref = as.factor(cd_ref),
-  abond = factor(abond, ordered = TRUE, levels = c("0", "1", "2", "3" , "4", "5")),
-  inco_flor = factor(inco_flor, ordered = TRUE, levels = c("0", "1", "2", "3" , "4", "5"))
+  abond = factor(abond, ordered = TRUE, levels = c("0", "1", "2", "3", "4", "5")),
   ) -> nfi_flora
 
 
