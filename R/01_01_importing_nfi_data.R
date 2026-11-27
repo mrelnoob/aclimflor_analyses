@@ -64,9 +64,18 @@ nfi_ecology <- read.NFIdataset("ECOLOGIE", zip_file)
 ### ...... 1.1.1.1. Import ---------------------------------------------------
 # ============================================================================ #
 
+### To add the elevation data___________________________________________________
+tt <- readRDS(file = here::here("data/altitudes_IFN_2002_2025.rds"))
+tt |> dplyr::mutate(idp = as.factor(idp)) -> tt
+nfi_plots <- dplyr::left_join(x = nfi_plots, y = tt,
+                        by = "idp", keep = TRUE,
+                        relationship = "many-to-many") # To allow for multiple joins.
+
 nfi_plots |> dplyr::mutate(
+  datepoint = as.Date(datepoint),
   visite = as.factor(visite),
   rad13 = as.factor(rad13),
+  elevation = altiExacte,
   plisi = as.factor(plisi),
   cslisi = as.factor(cslisi),
   tm2 = as.factor(tm2),
@@ -75,25 +84,27 @@ nfi_plots |> dplyr::mutate(
   sfo = as.factor(sfo),
   dc = as.factor(dc),
   cam = as.factor(cam),
-  incid = factor(incid, ordered = TRUE, levels = c("0", "1", "2", "3", "4"))) |> 
-    dplyr::select(campagne:ser, # ID and location variables (+ visite).
-                  csa, integr, uta1, utip, incid, dc, # Selection variables.
-                  plisi, cslisi, tm2, tform, andain, # Landscape variables.
-                  sver, sfo, # Forest structure variables.
-                  cam) -> nfi_plots # Forest closure variables.
- 
+  incid = factor(incid, ordered = TRUE, levels = c("0", "1", "2", "3", "4"))) |>
+  dplyr::rename(idp = idp.x) |> 
+  dplyr::select(campagne:ser, elevation, # ID and location variables (+ visite).
+                csa, integr, uta1, utip, incid, dc, # Selection variables.
+                plisi, cslisi, tm2, tform, andain, # Landscape variables.
+                sver, sfo, # Forest structure variables.
+                cam) -> nfi_plots # Forest closure variables.
+
 
 
 ### ...... 1.1.1.1. STEP_1. Plot selection based on plot variables -----------
 # ============================================================================ #
 
 nfi_plots |> dplyr::filter(visite == 1, # Selects plots with complete survey protocol.
+                           !is.na(elevation), # Drops plots with no elevation.
                            csa %in% c(1, 2, 3, 4L, 5), # Drops plots in heath, meadows, and
                            # unvegetated landcovers.
                            !(dc %in% c(1, 2, 3, 4)) # Drops plots that were clear-cut in the
                            # last 5 years.
                            ) -> nfi_plots1
-summary(nfi_plots1) # It yields 119,800 plots. Some IDP (i.e. IDs) start with numbers that 
+summary(nfi_plots1) # It yields 116,538 plots. Some IDP (i.e. IDs) start with numbers that 
 # do not match the given campaign year (y). Those are plots that were not wooded 5 years
 # ago but now are wooded, and so they have now been sampled (in year y) but are given the
 # IDP for the first part of the campaign (y-5).
@@ -108,6 +119,7 @@ summary(nfi_plots1) # It yields 119,800 plots. Some IDP (i.e. IDs) start with nu
 # ============================================================================ #
 
 nfi_ecology |> dplyr::mutate(
+  dateeco = as.Date(x = dateeco),
   obsdate = as.factor(obsdate),
   obsveget = as.factor(obsveget),
   obstopo = as.factor(obstopo),
@@ -142,28 +154,49 @@ nfi_plots2 <- dplyr::left_join(x = nfi_plots1, y = nfi_ecology,
 summary(nfi_plots2)
 
 
+### Selecting plots as a function of elevation and date_________________________
+nfi_plots2 |> tidyr::separate(dateeco, c('year', 'month', 'day'), sep = "-") |> 
+  dplyr::mutate(dplyr::across(where(is.character), factor))-> nfi_plots2
 
-summary(nfi_ecology$obshydr)
-get.NFImetadata_2025("obshydr")
+
+nfi_plots2 |> dplyr::filter(
+  (elevation < 1000 &
+     month %in% c("04", "05", "06", "07", "08", "09", "10")) |
+    (elevation >= 1000 & elevation < 2000 &
+       month %in% c("05", "06", "07", "08", "09")) |
+    (elevation >= 2000 &
+       month %in% c("06", "07", "08"))
+  ) -> nfi_plots2
+
+
+### Selecting plots as a function of other criteria_____________________________
+nfi_plots2 |> dplyr::filter(
+  !(obsdate %in% c(1, 2, 3)), # Drops plots that were frozen, snow-clad or flooded.
+  !(obsveget %in% c(1, 2, 6)), # Drops plots that were disturbed by a fire, a storm, or a 
+  # flood.
+  ) -> nfi_plots2
+summary(nfi_plots2)
 
 
 
 # _________________________________
-### .... 1.1.XXX. Floristic data ----
+### .... 1.1.3. Floristic data ----
 # _________________________________
 
 ### To handle the variables involved in the initial exclusion criteria__________
 nfi_flora |> dplyr::mutate(
   cd_ref = as.factor(cd_ref),
   abond = factor(abond, ordered = TRUE, levels = c("0", "1", "2", "3", "4", "5")),
-  ) -> nfi_flora
+  ) |> 
+  dplyr::select(!inco_flor) -> nfi_flora
 
 
-### Selecting the 2020-2025 campaign only_______________________________________
-nfi_flora |> dplyr::filter(campagne %in% 
-                             c("2021", "2022", "2023", "2024", "2025")) -> nfi_flora2
-summary(nfi_flora2) # It yields ca. 743,000 plant observations.
-length(unique(nfi_flora2$idp)) # Belonging to 31,354 unique plots.
+### Selecting only floristic data belonging to the selected plots_______________
+tt <- nfi_plots2$idp.x
+nfi_flora |> dplyr::filter(idp %in% tt) -> nfi_flora2
+summary(nfi_flora2) # It yields ca. 1,552,000 plant observations.
+length(unique(nfi_flora2$idp)) # Belonging to 65,238 unique plots.
+length(unique(nfi_flora2$cd_ref)) # With 3309 unique taxa.
 
 
 
@@ -188,7 +221,7 @@ length(unique(nfi_flora2$idp)) # Belonging to 31,354 unique plots.
 taxref <- tibble::as.tibble(readr::read_delim(unz(
   description = here::here("data/TAXREFv13.zip"), filename = "TAXREFv13.txt")))
 # TaxRef is the official French taxonomic reference database. As NFI data are based on the
-# the 13th version, we also use TaxRef v13.
+# the 13th version, we use TaxRef v13.
 taxref |> dplyr::filter(REGNE == "Plantae" | REGNE == "Fungi") |> 
   dplyr::select(!c(LB_AUTEUR, NOM_COMPLET_HTML, NOM_VERN:URL)) |> 
   dplyr::mutate(dplyr::across(dplyr::everything(), factor)) -> taxref 
@@ -203,80 +236,80 @@ nfi_flora2$valid_name <- taxref$LB_NOM[match(nfi_flora2$cd_ref, taxref$CD_NOM)] 
 # species observed in the NFI data (coded with 'cd_ref'), we assign the official short name 
 # ('LB_NOM') associated with the unique TaxRef code ('CD_NOM').
 nfi_flora2$inpn_group <- taxref$GROUP2_INPN[match(nfi_flora2$cd_ref, taxref$CD_NOM)]
-summary(nfi_flora2) # There are ~64000 bryophytes and 91 lichens (Cladonia sp., the reindeer 
-# lichen; 'cd_ref == 190873'). 
+summary(nfi_flora2) # There are over 120,000 bryophytes or lichens (e.g. Cladonia sp., the
+# reindeer lichen; 'cd_ref == 190873'). 
 
 
 
-# _________________________________________________
-### .... 2.1.2. Pairing with the EIVE database ----
-# _________________________________________________
-
-### ...... 2.1.2.1. Importing and cleaning EIVE data -------------------------
-# ============================================================================ #
-
-eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"), 
-                         col_types = readr::cols(
-                           TaxonConcept = readr::col_factor(),
-                           UUID = readr::col_factor(),
-                           TaxonRank = readr::col_factor(),
-                           AccordingTo = readr::col_factor()))
-summary(eive)
-
-# The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, so we 
-# have to change it a little. More precisely, EIVE uses the multiplication symbol ('×',
-# short-cut is alt+0215) with usually no space after (but there are many exceptions), 
-# while TaxRef uses the regular 'x' symbol with always a space after. 
-eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
-nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |> 
-  droplevels() -> ttt
-as.data.frame(levels(ttt$valid_name)) -> ttt
-
-# So we have to harmonise that:
-eive |> dplyr::mutate(TaxonConcept = 
-                      stringr::str_replace_all(TaxonConcept, " ×", " x ")) -> eive
-rm(ttt)
-
-
-
-### ...... 2.1.2.2. Joining datasets NFI and EIVE datasets -------------------
-# ============================================================================ #
-
-ttjoin <- dplyr::left_join(x = nfi_flora2, y = eive, 
-                              by = dplyr::join_by(valid_name == TaxonConcept), 
-                              keep = T,
-                              relationship = "many-to-one") # To tell {dplyr} that each 
-# row in x matches at most 1 row in y (but x is allowed to have many duplicates).
-ttjoin |> dplyr::select(!c("UUID", "EIVEres-M":"EIVEres-L.n")) -> ttjoin # Multiple NAs
-# detected.
-
-
-## Diagnostic 1: how many NAs (missing names and EIVE values):
-ttjoin |> dplyr::filter(is.na(TaxonRank)) |> droplevels() -> ttjoin_NA
-as.data.frame(levels(ttjoin_NA$valid_name)) -> ttjoin_NAuniq
-# # So ~23% of NFI plant records have no match (NA), because of problems involving 837 taxa.
-# # The 5 most current taxa involved are Rubus fruticosus, Quercus robur var. robur, 
-# # Polytrichum formosum, Eurhynchium striatum, and Thuidium tamariscinum (3 bryophytes).
-# # These 5 species represent ~50000 obs. so 29% of the NA.
+# # _________________________________________________
+# ### .... 2.1.XXX. Pairing with the EIVE database ----
+# # _________________________________________________
 # 
-# ## Diagnostic 2: how many NFI observation with only a family/genus name (monotypes):
-# ttjoin_NA |> dplyr::filter(!(grepl(" ", x = valid_name, ignore.case = T))) |> 
-#   droplevels() -> ttjoin_MONO
-# as.data.frame(levels(ttjoin_MONO$valid_name)) -> ttjoin_MONOuniq
-# # So ~28% of the mismatches are linked to mono-taxon naming (e.g. only genus or family).
-# # There are 432 single taxa names. Most of these (94%) have low abundance values (1 or 2).
+# ### ...... 2.1.2.1. Importing and cleaning EIVE data -------------------------
+# # ============================================================================ #
 # 
-# ## Diagnostic 2: how many NAs remained linked to other reasons (hybrids, synonyms, aggr.,
-# #  subspecies, varieties):
-# ttjoin_NA |> dplyr::filter(grepl(" ", x = valid_name, ignore.case = T)) |> 
-#   droplevels() -> ttjoin_POLY
-# as.data.frame(levels(ttjoin_POLY$valid_name)) -> ttjoin_POLYuniq
+# eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"), 
+#                          col_types = readr::cols(
+#                            TaxonConcept = readr::col_factor(),
+#                            UUID = readr::col_factor(),
+#                            TaxonRank = readr::col_factor(),
+#                            AccordingTo = readr::col_factor()))
+# summary(eive)
 # 
-# rm(ttjoin, ttjoin_MONO, ttjoin_MONOuniq, ttjoin_NA, ttjoin_NAuniq, ttjoin_POLY, 
-#    ttjoin_POLYuniq, tt)
-
-# #### Donc faire fonction pour IF EIVE == NA, go look dans JOIN (LB_NOM == EIVEname, i.e.
-# # avec jointure entre TOUS les LB_NOM (pas juste le validé)).
+# # The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, so we 
+# # have to change it a little. More precisely, EIVE uses the multiplication symbol ('×',
+# # short-cut is alt+0215) with usually no space after (but there are many exceptions), 
+# # while TaxRef uses the regular 'x' symbol with always a space after. 
+# eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
+# nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |> 
+#   droplevels() -> ttt
+# as.data.frame(levels(ttt$valid_name)) -> ttt
+# 
+# # So we have to harmonise that:
+# eive |> dplyr::mutate(TaxonConcept = 
+#                       stringr::str_replace_all(TaxonConcept, " ×", " x ")) -> eive
+# rm(ttt)
+# 
+# 
+# 
+# ### ...... 2.1.2.2. Joining datasets NFI and EIVE datasets -------------------
+# # ============================================================================ #
+# 
+# ttjoin <- dplyr::left_join(x = nfi_flora2, y = eive, 
+#                               by = dplyr::join_by(valid_name == TaxonConcept), 
+#                               keep = T,
+#                               relationship = "many-to-one") # To tell {dplyr} that each 
+# # row in x matches at most 1 row in y (but x is allowed to have many duplicates).
+# ttjoin |> dplyr::select(!c("UUID", "EIVEres-M":"EIVEres-L.n")) -> ttjoin # Multiple NAs
+# # detected.
+# 
+# 
+# ## Diagnostic 1: how many NAs (missing names and EIVE values):
+# ttjoin |> dplyr::filter(is.na(TaxonRank)) |> droplevels() -> ttjoin_NA
+# as.data.frame(levels(ttjoin_NA$valid_name)) -> ttjoin_NAuniq
+# # # So ~23% of NFI plant records have no match (NA), because of problems involving 837 taxa.
+# # # The 5 most current taxa involved are Rubus fruticosus, Quercus robur var. robur, 
+# # # Polytrichum formosum, Eurhynchium striatum, and Thuidium tamariscinum (3 bryophytes).
+# # # These 5 species represent ~50000 obs. so 29% of the NA.
+# # 
+# # ## Diagnostic 2: how many NFI observation with only a family/genus name (monotypes):
+# # ttjoin_NA |> dplyr::filter(!(grepl(" ", x = valid_name, ignore.case = T))) |> 
+# #   droplevels() -> ttjoin_MONO
+# # as.data.frame(levels(ttjoin_MONO$valid_name)) -> ttjoin_MONOuniq
+# # # So ~28% of the mismatches are linked to mono-taxon naming (e.g. only genus or family).
+# # # There are 432 single taxa names. Most of these (94%) have low abundance values (1 or 2).
+# # 
+# # ## Diagnostic 2: how many NAs remained linked to other reasons (hybrids, synonyms, aggr.,
+# # #  subspecies, varieties):
+# # ttjoin_NA |> dplyr::filter(grepl(" ", x = valid_name, ignore.case = T)) |> 
+# #   droplevels() -> ttjoin_POLY
+# # as.data.frame(levels(ttjoin_POLY$valid_name)) -> ttjoin_POLYuniq
+# # 
+# # rm(ttjoin, ttjoin_MONO, ttjoin_MONOuniq, ttjoin_NA, ttjoin_NAuniq, ttjoin_POLY, 
+# #    ttjoin_POLYuniq, tt)
+# 
+# # #### Donc faire fonction pour IF EIVE == NA, go look dans JOIN (LB_NOM == EIVEname, i.e.
+# # # avec jointure entre TOUS les LB_NOM (pas juste le validé)).
 
 
 
@@ -288,15 +321,25 @@ as.data.frame(levels(ttjoin_NA$valid_name)) -> ttjoin_NAuniq
 taxify::install_backbones(backbones = c("col", "gbif", "euromed", "fungorum")) # To install 
 # the {taxify} backbones: Catalogue of Life, GBIF, Euro+Med PlantBase, Species Fungorum Plus.
 
-nfi_flora2$valid_name |> droplevels() |> levels() -> taxref_nfi_names # 2692 taxa.
+nfi_flora2$valid_name |> droplevels() |> levels() -> taxref_nfi_names # 3309 taxa.
 
 nfi_taxify <- taxify::taxify(x = taxref_nfi_names, 
                              backbone = c("euromed", "col", "gbif", "fungorum"), # To force 
                              # {taxify} to prioritise the matching with Euro+Med PlantBase.
                              region = "Europe", range = "present")
 summary(nfi_taxify)
-nfi_taxify_anomalies <- taxify::inspect(nfi_taxify) # Gives 191 anomalies, out of which 25 
-# that need reviewing, but the notes also need to be checked (rare errors occur).
+nfi_taxify_anomalies <- taxify::inspect(nfi_taxify) # Gives 251 anomalies that need to be 
+# checked (rare errors occur).
+
+
+##### FINIR check §§§§§ ----
+##### FINIR check §§§§§ ----
+##### FINIR check §§§§§ ----
+##### FINIR check §§§§§ ----
+get.NFImetadata_2025("incid")
+
+
+
 
 # Applying manual corrections for wrongful name resolutions:
 nfi_taxify2 <- nfi_taxify
