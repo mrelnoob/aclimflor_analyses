@@ -241,37 +241,37 @@ summary(nfi_flora2) # There are over 120,000 bryophytes or lichens (e.g. Cladoni
 
 
 
-# # _________________________________________________
-# ### .... 2.1.XXX. Pairing with the EIVE database ----
-# # _________________________________________________
-# 
-# ### ...... 2.1.2.1. Importing and cleaning EIVE data -------------------------
-# # ============================================================================ #
-# 
-# eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"), 
-#                          col_types = readr::cols(
-#                            TaxonConcept = readr::col_factor(),
-#                            UUID = readr::col_factor(),
-#                            TaxonRank = readr::col_factor(),
-#                            AccordingTo = readr::col_factor()))
-# summary(eive)
-# 
-# # The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, so we 
-# # have to change it a little. More precisely, EIVE uses the multiplication symbol ('×',
-# # short-cut is alt+0215) with usually no space after (but there are many exceptions), 
-# # while TaxRef uses the regular 'x' symbol with always a space after. 
-# eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
-# nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |> 
-#   droplevels() -> ttt
-# as.data.frame(levels(ttt$valid_name)) -> ttt
-# 
-# # So we have to harmonise that:
-# eive |> dplyr::mutate(TaxonConcept = 
-#                       stringr::str_replace_all(TaxonConcept, " ×", " x ")) -> eive
-# rm(ttt)
-# 
-# 
-# 
+# _________________________________________________
+### .... 2.1.XXX. Pairing with the EIVE database ----
+# _________________________________________________
+
+### ...... 2.1.2.1. Importing and cleaning EIVE data -------------------------
+# ============================================================================ #
+
+eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"),
+                         col_types = readr::cols(
+                           TaxonConcept = readr::col_factor(),
+                           UUID = readr::col_factor(),
+                           TaxonRank = readr::col_factor(),
+                           AccordingTo = readr::col_factor()))
+summary(eive)
+
+# The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, so we
+# have to change it a little. More precisely, EIVE uses the multiplication symbol ('×',
+# short-cut is alt+0215) with usually no space after (but there are many exceptions),
+# while TaxRef uses the regular 'x' symbol with always a space after.
+eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
+nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |>
+  droplevels() -> ttt
+as.data.frame(levels(ttt$valid_name)) -> ttt
+
+# So we have to harmonise that:
+eive |> dplyr::mutate(TaxonConcept =
+                      stringr::str_replace_all(TaxonConcept, " ×", " x ")) -> eive
+rm(ttt)
+
+
+
 # ### ...... 2.1.2.2. Joining datasets NFI and EIVE datasets -------------------
 # # ============================================================================ #
 # 
@@ -338,10 +338,36 @@ nfi_taxify_anomalies <- taxify::inspect(nfi_taxify) # Gives 251 anomalies that n
 ##### FINIR check §§§§§ ----
 get.NFImetadata_2025("incid")
 
+##### SEARCH CODES #####
+nfi_taxify |> dplyr::filter(grepl("Festuca p", x = input_name, ignore.case = T)) |> 
+  dplyr::select(input_name, matched_name, accepted_name)
+
+eive |> dplyr::filter(grepl("Cytinus laniger", x = TaxonConcept, ignore.case = T)) |> 
+  dplyr::select(TaxonConcept, TaxonRank, AccordingTo, 
+                'EIVEres-T', 'EIVEres-T.nw3', 'EIVEres-T.n')
+
+taxref |> dplyr::filter(grepl("Pinus nigra var. calabrica", x = LB_NOM, ignore.case = T)) |> 
+  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
+taxref |> dplyr::filter(CD_REF == "613561") |> 
+  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
+
+
+
+
 
 
 
 # Applying manual corrections for wrongful name resolutions:
+# Allium coloratum ==> Allium schoenoprasum
+# Malva sylvestris var. sylvestris ==> Malva sylvestris aggr.
+# Noccaea montana subsp. montana ==> Noccaea montana aggr.
+# Potentilla erecta subsp. erecta ==> CF CI-DESSOUS
+# Scrophularia oblongifolia ==> CF CI-DESSOUS
+# Abies bornmuelleriana ==> Abies nordmanniana
+# Astragalus sempervirens subsp. sempervirens ==> CF CI-DESSOUS
+# Clinopodium nepeta subsp. sylvaticum ==> CF CI-DESSOUS
+
+
 nfi_taxify2 <- nfi_taxify
 nfi_taxify2[nfi_taxify2$input_name == "Noccaea montana subsp. montana", 
             "accepted_name"] <- "Noccaea montana aggr."
@@ -382,18 +408,7 @@ get.NFImetadata_2025("incid")
 
 
 
-##### SEARCH CODES #####
-nfi_taxify2 |> dplyr::filter(grepl("Clinopodium", x = input_name, ignore.case = T)) |> 
-  dplyr::select(input_name, matched_name, accepted_name)
 
-eive |> dplyr::filter(grepl("Bufonia", x = TaxonConcept, ignore.case = T)) |> 
-  dplyr::select(TaxonConcept, TaxonRank, AccordingTo, 
-                'EIVEres-T', 'EIVEres-T.nw3', 'EIVEres-T.n')
-
-taxref |> dplyr::filter(grepl("Pinus nigra var. calabrica", x = LB_NOM, ignore.case = T)) |> 
-  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
-taxref |> dplyr::filter(CD_REF == "613561") |> 
-  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
   
 # taxref |> dplyr::filter( # To search for a string in a given column.
 #   grepl('Betula pendula', LB_NOM)) -> tt
