@@ -332,72 +332,89 @@ nfi_taxify_anomalies <- taxify::inspect(nfi_taxify) # Gives 251 anomalies that n
 # checked (rare errors occur).
 
 
-##### FINIR check §§§§§ ----
-##### FINIR check §§§§§ ----
-##### FINIR check §§§§§ ----
-##### FINIR check §§§§§ ----
-get.NFImetadata_2025("incid")
-
-##### SEARCH CODES #####
-nfi_taxify |> dplyr::filter(grepl("Festuca p", x = input_name, ignore.case = T)) |> 
-  dplyr::select(input_name, matched_name, accepted_name)
-
-eive |> dplyr::filter(grepl("Cytinus laniger", x = TaxonConcept, ignore.case = T)) |> 
-  dplyr::select(TaxonConcept, TaxonRank, AccordingTo, 
-                'EIVEres-T', 'EIVEres-T.nw3', 'EIVEres-T.n')
-
-taxref |> dplyr::filter(grepl("Pinus nigra var. calabrica", x = LB_NOM, ignore.case = T)) |> 
-  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
-taxref |> dplyr::filter(CD_REF == "613561") |> 
-  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
-
-
-
-
-
-
-
-# Applying manual corrections for wrongful name resolutions:
-# Allium coloratum ==> Allium schoenoprasum
-# Malva sylvestris var. sylvestris ==> Malva sylvestris aggr.
-# Noccaea montana subsp. montana ==> Noccaea montana aggr.
-# Potentilla erecta subsp. erecta ==> CF CI-DESSOUS
-# Scrophularia oblongifolia ==> CF CI-DESSOUS
-# Abies bornmuelleriana ==> Abies nordmanniana
-# Astragalus sempervirens subsp. sempervirens ==> CF CI-DESSOUS
-# Clinopodium nepeta subsp. sylvaticum ==> CF CI-DESSOUS
-
-
+### Applying manual corrections for wrongful name resolutions___________________
 nfi_taxify2 <- nfi_taxify
-nfi_taxify2[nfi_taxify2$input_name == "Noccaea montana subsp. montana", 
-            "accepted_name"] <- "Noccaea montana aggr."
-nfi_taxify2[nfi_taxify2$input_name == "Potentilla erecta subsp. erecta", 
-            "accepted_name"] <- "Potentilla erecta aggr."
-nfi_taxify2[nfi_taxify2$input_name == "Ranunculus flammula var. reptans", 
-            "accepted_name"] <- "Ranunculus flammula aggr."
-nfi_taxify2[nfi_taxify2$input_name == "Scrophularia oblongifolia", 
-            "accepted_name"] <- "Scrophularia umbrosa"
+nfi_taxify2[nfi_taxify2$input_name == "Abies bornmuelleriana", 
+            "accepted_name"] <- "Abies nordmanniana"
+nfi_taxify2[nfi_taxify2$input_name == "Allium coloratum", 
+            "accepted_name"] <- "Allium schoenoprasum"
 nfi_taxify2[nfi_taxify2$input_name == "Astragalus sempervirens subsp. sempervirens", 
             "accepted_name"] <- "Astragalus sempervirens subsp. sempervirens"
 nfi_taxify2[nfi_taxify2$input_name == "Clinopodium nepeta subsp. sylvaticum", 
             "accepted_name"] <- "Clinopodium menthifolium"
+nfi_taxify2[nfi_taxify2$input_name == "Malva sylvestris var. sylvestris", 
+            "accepted_name"] <- "Malva sylvestris aggr."
+nfi_taxify2[nfi_taxify2$input_name == "Noccaea montana subsp. montana", 
+            "accepted_name"] <- "Noccaea montana aggr."
+nfi_taxify2[nfi_taxify2$input_name == "Potentilla erecta subsp. erecta", 
+            "accepted_name"] <- "Potentilla erecta aggr."
+nfi_taxify2[nfi_taxify2$input_name == "Scrophularia oblongifolia", 
+            "accepted_name"] <- "Scrophularia umbrosa"
 
 
 ### ADDING traits:
-nfi_taxify2 |> taxify::add_zanne() |> taxify::add_eive(cols = "all") -> nfi_taxify2
+nfi_taxify2 |> taxify::add_zanne() |> # Adding the woodiness value from Zanne et al. (2014).
+  taxify::add_eive(cols = "all") |> # Adding traits from the EIVE database (Dengler et al., 2023).
+  taxify::add_leda() -> nfi_taxify2 # Adding traits from the LEDA database (Kleyer et al., 2008).
 
 
 nfi_taxify2 |> dplyr::filter(is.na(eive_temperature)) |> 
   dplyr::filter(life_form != "moss" &
+                  life_form != "liverwort" &
                   grepl(" ", x = accepted_name, ignore.case = T)) |>
   dplyr::select(input_name, matched_name, accepted_name, backbone, 
-                life_form, eive_temperature) -> tt # 603 taxa (with bryophytes and monotypes), 
-# and 90 taxa (without) ==> mostly exotic species. 
-### PB for Aquilegia bernardii (bad synonym) ; Aronia arbutifolia (exotic) ; Baccharis halimifolia
+                life_form, eive_temperature) -> tt # 719 taxa in total, but only 106 that do not 
+# belong to bryophytes and monotypic names (e.g. family or genus name alone). Most are exotic 
+# species or rare taxa (e.g. subspecies). A few were also mispelled taxa (e.g. hybrids). All 
+# were checked and, when possible, the name of the closer synonym or supraspecies was assigned. 
+
+### PB for:
+# Allium oporinanthum ==> Allium oleraceum aggr.
+# Aquilegia bernardii ==> Aquilegia alpina
+# Arenaria tetraquetra ==> Arenaria aggregata
+# Carex austroalpina ==> Carex ferruginea aggr.
+# Carex mabilliana ==> Carex halleriana
+# Cerastium stenopetalum ==> Cerastium arvense aggr.
+# Cerinthe tenuiflora ==> Cerinthe glabra
+# Circaea x intermedia ==> Circaea × intermedia (EIVE extraction failed)
+# Colchicum longifolium ==> Colchicum neapolitanum
+# Colchicum multiflorum ==> Colchicum autumnale aggr.
+# Cytisus ardoinoi ==> Cytisus ardoinii
+# Dianthus pyrenaicus ==> Dianthus deltoides
+# Festuca ochroleuca ==> Festuca ovina aggr.
+# Galium arenarium ==> Galium mollugo aggr.
+# Genista lobelii ==> Genista aspalathoides
+# Hieracium glaucinum subsp. fragile ==> Hieracium murorum aggr. s. l.
+# Larix marschlinsii ==> Larix × marschlinsii
+# Ophrys arachnitiformis ==> Ophrys × arachnitiformis
+# Phedimus stellatus ==> Sedum stellatum
+# Potamogeton × angustifolius ==> Potamogeton × angustifolius (EIVE extraction failed)
+# Reseda jacquinii ==> Reseda phyteuma
+# Rosa x pervirens ==> Rosa × pervirens (EIVE extraction failed)
+# Salvia × sylvestris ==> Salvia ×sylvestris
+# Saxifraga cuneifolia subsp. robusta ==> Saxifraga cuneifolia
+# Seseli longifolium subsp. longifolium ==> Seseli longifolium aggr.
+# Taraxacum officinale ==> Taraxacum sect. Taraxacum
+# Thymelaea calycina ==> Thymelaea tinctoria
+
+
+# Aronia arbutifolia (exotic) ; Baccharis halimifolia
 # (exotic); AFINIR§§§§§§§§ (...) Bufonia perennis (missing in EIVE) ; 
 
 ##### FINIR check §§§§§ ----
 ##### FINIR check §§§§§ ----
+##### SEARCH CODES #####
+nfi_taxify |> dplyr::filter(grepl("Festuca p", x = input_name, ignore.case = T)) |>
+  dplyr::select(input_name, matched_name, accepted_name)
+
+eive |> dplyr::filter(grepl("Salix fragilis", x = TaxonConcept, ignore.case = T)) |>
+  dplyr::select(TaxonConcept, TaxonRank, AccordingTo,
+                'EIVEres-T', 'EIVEres-T.nw3', 'EIVEres-T.n')
+
+taxref |> dplyr::filter(grepl("Pinus nigra var. calabrica", x = LB_NOM, ignore.case = T)) |>
+  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
+taxref |> dplyr::filter(CD_REF == "613561") |>
+  dplyr::select(CD_NOM, CD_TAXSUP, CD_SUP, CD_REF, RANG, LB_NOM)
 ##### FINIR check §§§§§ ----
 ##### FINIR check §§§§§ ----
 get.NFImetadata_2025("incid")
@@ -422,6 +439,7 @@ get.NFImetadata_2025("incid")
 # ---------------------------------------------------------------------------- #
 ##### .. 2.2. COMPUTING STI -------------------------
 # ---------------------------------------------------------------------------- #
+
 
 
 
