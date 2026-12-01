@@ -438,7 +438,11 @@ nfi_taxify2[nfi_taxify2$accepted_name == "Potamogeton × angustifolius",
 ### ...... 2.1.3.1. Importing the ClimPlant database -------------------------
 # ============================================================================ #
 
-climplant <- readr::read_csv(file = here::here("data/climplant_summaryfile_V2.0.csv"))
+climplant <- readr::read_csv(file = here::here("data/climplant_summaryfile_V2.0.csv"), 
+                             na = "#N/A")
+climplant |> dplyr::rename(Species = ...1) |> 
+  dplyr::mutate(Species = as.factor(Species)) -> climplant
+
 summary(climplant)
 
 
