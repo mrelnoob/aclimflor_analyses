@@ -248,25 +248,25 @@ summary(nfi_flora2) # There are over 120,000 bryophytes or lichens (e.g. Cladoni
 ### ...... 2.1.2.1. Importing the actual EIVE data ---------------------------
 # ============================================================================ #
 
-# The actual pairing with EIVE values will be done using {taxify} but we still load the original
-# EIVE data in order to correct for pairing errors (cf. below).
-eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"),
-                         col_types = readr::cols(
-                           TaxonConcept = readr::col_factor(),
-                           UUID = readr::col_factor(),
-                           TaxonRank = readr::col_factor(),
-                           AccordingTo = readr::col_factor()))
-summary(eive)
-
-# The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, as EIVE uses 
-# the multiplication symbol ('×', short-cut is alt+0215) with usually no space after (but there 
-# are many exceptions), while TaxRef uses the regular 'x' symbol with always a space after. It
-# is clear that it creates mismatches among databases, even with {taxify}.
-eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
-nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |>
-  droplevels() -> ttt
-as.data.frame(levels(ttt$valid_name)) -> ttt
-rm(ttt)
+# # The actual pairing with EIVE values will be done using {taxify} but we still load the original
+# # EIVE data in order to correct for pairing errors (cf. below).
+# eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"),
+#                          col_types = readr::cols(
+#                            TaxonConcept = readr::col_factor(),
+#                            UUID = readr::col_factor(),
+#                            TaxonRank = readr::col_factor(),
+#                            AccordingTo = readr::col_factor()))
+# summary(eive)
+#
+# # The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, as EIVE uses
+# # the multiplication symbol ('×', short-cut is alt+0215) with usually no space after (but there
+# # are many exceptions), while TaxRef uses the regular 'x' symbol with always a space after. It
+# # is clear that it creates mismatches among databases, even with {taxify}.
+# eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
+# nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |>
+#   droplevels() -> ttt
+# as.data.frame(levels(ttt$valid_name)) -> ttt
+# rm(ttt)
 
 # # So we have to harmonise that:
 # eive |> dplyr::mutate(TaxonConcept =
@@ -286,28 +286,27 @@ nfi_taxify <- taxify::taxify(x = taxref_nfi_names,
                              backbone = c("euromed", "col", "gbif", "fungorum"), # To force 
                              # {taxify} to prioritise the matching with Euro+Med PlantBase.
                              region = "Europe", range = "present")
-summary(nfi_taxify)
 nfi_taxify_anomalies <- taxify::inspect(nfi_taxify) # Gives 251 anomalies that need to be 
 # checked (rare errors occur).
 
 
 ### Applying manual corrections for wrongful name resolutions___________________
-nfi_taxify2 <- nfi_taxify
-nfi_taxify2[nfi_taxify2$input_name == "Abies bornmuelleriana", 
+tt <- nfi_taxify
+tt[tt$input_name == "Abies bornmuelleriana", 
             "accepted_name"] <- "Abies nordmanniana" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Allium coloratum", 
+tt[tt$input_name == "Allium coloratum", 
             "accepted_name"] <- "Allium schoenoprasum" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Astragalus sempervirens subsp. sempervirens", 
+tt[tt$input_name == "Astragalus sempervirens subsp. sempervirens", 
             "accepted_name"] <- "Astragalus sempervirens subsp. sempervirens" # Curiousity.
-nfi_taxify2[nfi_taxify2$input_name == "Clinopodium nepeta subsp. sylvaticum", 
+tt[tt$input_name == "Clinopodium nepeta subsp. sylvaticum", 
             "accepted_name"] <- "Clinopodium menthifolium" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Malva sylvestris var. sylvestris", 
+tt[tt$input_name == "Malva sylvestris var. sylvestris", 
             "accepted_name"] <- "Malva sylvestris aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Noccaea montana subsp. montana", 
+tt[tt$input_name == "Noccaea montana subsp. montana", 
             "accepted_name"] <- "Noccaea montana aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Potentilla erecta subsp. erecta", 
+tt[tt$input_name == "Potentilla erecta subsp. erecta", 
             "accepted_name"] <- "Potentilla erecta aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Scrophularia oblongifolia", 
+tt[tt$input_name == "Scrophularia oblongifolia", 
             "accepted_name"] <- "Scrophularia umbrosa" # Homotypic synonym.
 # Taxa noted as "homotypic synonym" are usually replacing subspecies or varieties that do 
 # not exist in the EIVE but for which an homotypic synonym exist for the parental (higher 
@@ -317,59 +316,61 @@ nfi_taxify2[nfi_taxify2$input_name == "Scrophularia oblongifolia",
 ### Applying manual corrections for wrongful name resolutions (2nd batch)_______
 # This 2nd batch of corrections is actually the fruit of an iterative checking process 
 # following the trait enrichment (cf. next section).
-nfi_taxify2[nfi_taxify2$input_name == "Allium oporinanthum", 
+tt[tt$input_name == "Allium oporinanthum", 
             "accepted_name"] <- "Allium oleraceum aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Aquilegia bernardii", 
+tt[tt$input_name == "Aquilegia bernardii", 
             "accepted_name"] <- "Aquilegia alpina" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Arenaria tetraquetra", 
+tt[tt$input_name == "Arenaria tetraquetra", 
             "accepted_name"] <- "Arenaria aggregata" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Carex austroalpina", 
+tt[tt$input_name == "Carex austroalpina", 
             "accepted_name"] <- "Carex ferruginea aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Carex mabilliana", 
+tt[tt$input_name == "Carex mabilliana", 
             "accepted_name"] <- "Carex halleriana" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Cerastium stenopetalum", 
+tt[tt$input_name == "Cerastium stenopetalum", 
             "accepted_name"] <- "Cerastium arvense aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Cerinthe tenuiflora", 
+tt[tt$input_name == "Cerinthe tenuiflora", 
             "accepted_name"] <- "Cerinthe glabra" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Circaea x intermedia",
+tt[tt$input_name == "Circaea x intermedia",
             "accepted_name"] <- "Circaea ×intermedia" # Difference between "x " and "×".
-nfi_taxify2[nfi_taxify2$input_name == "Colchicum longifolium",
+tt[tt$input_name == "Colchicum longifolium",
             "accepted_name"] <- "Colchicum neapolitanum" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Colchicum multiflorum",
+tt[tt$input_name == "Colchicum multiflorum",
             "accepted_name"] <- "Colchicum autumnale aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Cytisus ardoinoi",
+tt[tt$input_name == "Cytisus ardoinoi",
             "accepted_name"] <- "Cytisus ardoinii" # Misspelled taxon.
-nfi_taxify2[nfi_taxify2$input_name == "Dianthus pyrenaicus",
+tt[tt$input_name == "Dianthus pyrenaicus",
             "accepted_name"] <- "Dianthus deltoides" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Festuca ochroleuca subsp. ochroleuca",
+tt[tt$input_name == "Festuca ochroleuca subsp. ochroleuca",
             "accepted_name"] <- "Festuca ovina aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Galium arenarium",
+tt[tt$input_name == "Galium arenarium",
             "accepted_name"] <- "Galium mollugo aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Genista lobelii",
+tt[tt$input_name == "Genista lobelii",
             "accepted_name"] <- "Genista aspalathoides" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Hieracium glaucinum subsp. fragile",
+tt[tt$input_name == "Hieracium fragile",
+            "accepted_name"] <- "Hieracium glaucinum" # Homotypic synonym.
+tt[tt$input_name == "Hieracium glaucinum subsp. fragile",
             "accepted_name"] <- "Hieracium glaucinum" # Supraspecies.
-nfi_taxify2[nfi_taxify2$input_name == "Larix marschlinsii",
+tt[tt$input_name == "Larix x marschlinsii",
             "accepted_name"] <- "Larix ×marschlinsii" # Hybrid status in the database.
-nfi_taxify2[nfi_taxify2$input_name == "Ophrys arachnitiformis",
+tt[tt$input_name == "Ophrys arachnitiformis",
             "accepted_name"] <- "Ophrys ×arachnitiformis" # Hybrid status in the database.
-nfi_taxify2[nfi_taxify2$input_name == "Phedimus stellatus",
+tt[tt$input_name == "Phedimus stellatus",
             "accepted_name"] <- "Sedum stellatum" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Potamogeton × angustifolius",
+tt[tt$input_name == "Potamogeton x zizii",
             "accepted_name"] <- "Potamogeton ×angustifolius" # Difference between "x " and "×".
-nfi_taxify2[nfi_taxify2$input_name == "Reseda jacquinii",
+tt[tt$input_name == "Reseda jacquinii",
             "accepted_name"] <- "Reseda phyteuma" # Homotypic synonym.
-nfi_taxify2[nfi_taxify2$input_name == "Rosa x pervirens",
+tt[tt$input_name == "Rosa x pervirens",
             "accepted_name"] <- "Rosa ×pervirens" # Difference between "x " and "×".
-nfi_taxify2[nfi_taxify2$input_name == "Salvia x sylvestris",
+tt[tt$input_name == "Salvia x sylvestris",
             "accepted_name"] <- "Salvia ×sylvestris" # Difference between "x " and "×".
-nfi_taxify2[nfi_taxify2$input_name == "Saxifraga cuneifolia subsp. robusta",
+tt[tt$input_name == "Saxifraga cuneifolia subsp. robusta",
             "accepted_name"] <- "Saxifraga cuneifolia" # No subspecies.
-nfi_taxify2[nfi_taxify2$input_name == "Seseli longifolium subsp. longifolium",
+tt[tt$input_name == "Seseli longifolium subsp. longifolium",
             "accepted_name"] <- "Seseli longifolium aggr." # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Taraxacum officinale",
+tt[tt$input_name == "Taraxacum officinale",
             "accepted_name"] <- "Taraxacum sect. Taraxacum" # Aggregated species.
-nfi_taxify2[nfi_taxify2$input_name == "Thymelaea calycina",
+tt[tt$input_name == "Thymelaea calycina",
             "accepted_name"] <- "Thymelaea tinctoria" # Homotypic synonym.
 # All remaining taxa without EIVE values are either exotic species, bryophytes or, in rare cases,
 # rare species that are missing in the EIVE database. 
@@ -379,7 +380,7 @@ nfi_taxify2[nfi_taxify2$input_name == "Thymelaea calycina",
 ### ...... 2.1.2.3. Traits enrichment (EIVE, Zanne, LEDA) using {taxify} -----
 # ============================================================================ #
 
-nfi_taxify2 |> taxify::add_zanne() |> # Adding the woodiness value from Zanne et al. (2014).
+tt |> taxify::add_zanne() |> # Adding the woodiness value from Zanne et al. (2014).
   taxify::add_eive(cols = "all") |> # Adding traits from the EIVE database (Dengler et al., 2023).
   taxify::add_leda() -> nfi_taxify2 # Adding traits from the LEDA database (Kleyer et al., 2008).
 
@@ -389,45 +390,11 @@ nfi_taxify2 |> dplyr::filter(is.na(eive_temperature)) |>
                   life_form != "liverwort" &
                   grepl(" ", x = accepted_name, ignore.case = T)) |>
   dplyr::select(input_name, matched_name, accepted_name, backbone, 
-                life_form, eive_temperature) -> tt # 695 taxa in total, but only 82 that do not 
+                life_form, eive_temperature) -> tt # 695 taxa in total, but only 79 that do not 
 # belong to bryophytes and monotypic names (e.g. family or genus name alone). Most are exotic 
 # species or rare taxa (e.g. subspecies). A few were also mispelled taxa (e.g. hybrids). All 
 # were checked and, when possible, the name of the closest synonym or supraspecies was assigned
 # (cf. 2nd batch of assignment above).
-
-# For an unknown reason, {taxify} is unable to extract the EIVE values for the two following
-# taxa, Larix × marschlinsii and Potamogeton × angustifolius, despite them being present in
-# the EIVE database. Several attempts were made to coerce it to assign the names from the 
-# Euro+Med database (on which the EIVE is based), but to not prevail. The EIVE values thus need 
-# to be manually assigned:
-nfi_taxify2[nfi_taxify2$accepted_name == "Larix marschlinsii",
-            c("eive_light", "eive_temperature", "eive_moisture", "eive_reaction", "eive_nutrients", 
-              "eiveres_m_nw3", "eiveres_m_n", 
-              "eiveres_n_nw3", "eiveres_n_n", 
-              "eiveres_r_nw3", "eiveres_r_n", 
-              "eiveres_l_nw3", "eiveres_l_n", 
-              "eiveres_t_nw3", "eiveres_t_n", 
-              "raunkiaer_life_form")] <- c(7.1, 4.3, 4.8, 4.1, 4,
-                                           3.3, 3,
-                                           4.5, 3,
-                                           4.7, 3,
-                                           4.5, 3,
-                                           2.9, 2,
-                                           "Phanerophyte")
-nfi_taxify2[nfi_taxify2$accepted_name == "Potamogeton × angustifolius",
-            c("eive_light", "eive_temperature", "eive_moisture", "eive_reaction", "eive_nutrients", 
-              "eiveres_m_nw3", "eiveres_m_n", 
-              "eiveres_n_nw3", "eiveres_n_n", 
-              "eiveres_r_nw3", "eiveres_r_n", 
-              "eiveres_l_nw3", "eiveres_l_n", 
-              "eiveres_t_nw3", "eiveres_t_n", 
-              "raunkiaer_life_form")] <- c(7.1, 4.4, 9.1, 6.7, 5.7,
-                                           2, 10,
-                                           4.8, 8,
-                                           4.1, 8,
-                                           1.6, 7,
-                                           2.2, 7,
-                                           "Hydrophyte")
 
 
 
@@ -440,12 +407,34 @@ nfi_taxify2[nfi_taxify2$accepted_name == "Potamogeton × angustifolius",
 
 climplant <- readr::read_csv(file = here::here("data/climplant_summaryfile_V2.0.csv"), 
                              na = "#N/A")
-climplant |> dplyr::rename(Species = ...1) |> 
-  dplyr::mutate(Species = as.factor(Species)) -> climplant
-
+climplant |> dplyr::rename(species = ...1) |> 
+  dplyr::rename_with(tolower) |>
+  dplyr::select(species:yearmean95) -> climplant
 summary(climplant)
 
 
+
+### ...... 2.1.3.2. Joining ClimPlant values to NFI flora --------------------
+# ============================================================================ #
+
+# # Re-running 'taxify()' to update the IDs for the modified taxa:
+# nfi_taxify3 <- taxify::taxify(x = nfi_taxify2$accepted_name, 
+#                               backbone = c("euromed", "col", "gbif", "fungorum"), # To force 
+#                               # {taxify} to prioritise the matching with Euro+Med PlantBase.
+#                               region = "Europe", range = "present")
+
+climplant |> dplyr::filter(species != "Polygonatum officinale") -> ttt
+nfi_taxify3 <- taxify::add_data(x = nfi_taxify2, 
+                                data = ttt, species_col = "species")
+# Après des heures, j'ai réussi:
+# *** Malgré les messages d'erreur, il faut que "species" (climplant) soit en character et pas
+#     en facteur!!!!
+# *** Malgré les messages d'erreur : "Erreur : 1 species in data resolved to the same accepted name but have different trait values.
+# Examples: 'Polygonatum odoratum'", c'est pas Polygonatum odoratum qui pose problem, c'est
+# sont synonyme "Polygonatum officinale" (qui n'est pourtant pas enregistré comme tel).
+
+nfi_taxify2 |> dplyr::filter(grepl("Polygonatum", x = input_name, ignore.case = T)) |>
+  dplyr::select(input_name, matched_name, accepted_name)
 
 ##### TO DO§§§ -----
 # 1) Join with ClimPlant and Harmonise + EcoPlant !
@@ -457,11 +446,11 @@ summary(climplant)
 
 
 
-# ##### SEARCH CODES #####
+##### SEARCH CODES #####
 # nfi_taxify |> dplyr::filter(grepl("Festuca p", x = input_name, ignore.case = T)) |>
 #   dplyr::select(input_name, matched_name, accepted_name)
 # 
-# eive |> dplyr::filter(grepl("Hieracium c", x = TaxonConcept, ignore.case = T)) |>
+# eive |> dplyr::filter(grepl("arachnitiformis", x = TaxonConcept, ignore.case = T)) |>
 #   dplyr::select(TaxonConcept, TaxonRank, AccordingTo,
 #                 'EIVEres-T', 'EIVEres-T.nw3', 'EIVEres-T.n')
 # 
