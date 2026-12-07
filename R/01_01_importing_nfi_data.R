@@ -417,6 +417,7 @@ summary(climplant)
 ### ...... 2.1.3.2. Joining ClimPlant values to NFI flora --------------------
 # ============================================================================ #
 
+### Initial data enrichment_____________________________________________________
 # # Re-running 'taxify()' to update the IDs for the modified taxa:
 # nfi_taxify3 <- taxify::taxify(x = nfi_taxify2$accepted_name, 
 #                               backbone = c("euromed", "col", "gbif", "fungorum"), # To force 
@@ -426,15 +427,115 @@ summary(climplant)
 climplant |> dplyr::filter(species != "Polygonatum officinale") -> ttt
 nfi_taxify3 <- taxify::add_data(x = nfi_taxify2, 
                                 data = ttt, species_col = "species")
-# Après des heures, j'ai réussi:
-# *** Malgré les messages d'erreur, il faut que "species" (climplant) soit en character et pas
-#     en facteur!!!!
-# *** Malgré les messages d'erreur : "Erreur : 1 species in data resolved to the same accepted name but have different trait values.
-# Examples: 'Polygonatum odoratum'", c'est pas Polygonatum odoratum qui pose problem, c'est
-# sont synonyme "Polygonatum officinale" (qui n'est pourtant pas enregistré comme tel).
+## IMPORTANT NOTE: {taxify} has rather cryptic error messages. To work properly, the 'species'
+# column has to be a character vector and NOT a factor! Moreover, the following error:
+# "Error : 1 species in data resolved to the same accepted name but have different trait values.
+# Examples: 'Polygonatum odoratum'" means that TWO (or more) taxa from the new dataset have 
+# been resolved to (= share) the same species name, here 'Polygonatum odoratum'. But the problem 
+# is NOT the latter taxon, it is 'Polygonatum officinale' that has been found to be a synonym
+# of the latter. So you have to drop it. It took me hours to finally understand all that!
 
-nfi_taxify2 |> dplyr::filter(grepl("Polygonatum", x = input_name, ignore.case = T)) |>
-  dplyr::select(input_name, matched_name, accepted_name)
+
+### Checking unmatched records__________________________________________________
+nfi_taxify3 |> dplyr::filter(!is.na(yearmeanmean)) |>
+  dplyr::select(accepted_name,yearmeanmean) -> ttt # 794 NFI taxa with ClimPlant temperatures.
+ttt2 <- climplant$species[!climplant$species %in% ttt$accepted_name]
+# To create a list of the ClimPlant taxa that had no match in the NFI surveys. There are 392
+# unmatched taxa, which is rather surprising. A quick check showed a few absent species (e.g.
+# taxa from eastern Europe) but mostly species that are recorded in the NFI data as subspecies.
+# {taxify} is thus unable to match subspecies with their parental species when using the 
+# taxify::add_data() function. 
+
+missing_matches <- tibble::tibble(species = unique(ttt2)) |> 
+  dplyr::mutate(matched = purrr::map(species, ~ nfi_taxify3$accepted_name[
+    stringr::str_detect(nfi_taxify3$accepted_name, 
+                        stringr::regex(stringr::str_escape(.x), ignore_case = TRUE))])) |>
+  tidyr::unnest_longer(matched) # To unlist the resulting column.
+# To summarise, this chunk creates a tibble with two columns: 
+#   - 'species' = the list of unmatched ClimPlant taxa.
+#   - 'matched' = all the accepted names of 'nfi_taxify3' that partially match the names found
+#      in 'species'. If several subspecies are present for the same species, the species name
+#      is repeated in the 'species' column. 
+
+
+### Assigning species ClimPlant values to unmatched subspecies__________________
+dplyr::full_join(x = climplant, y = missing_matches, by = "species") |> 
+  dplyr::mutate(
+    species = dplyr::case_when(
+      is.na(matched) ~ species,
+      !is.na(matched) ~ matched)) -> climplant2
+# The simplest solution I found was to replace the Climplant species names with their subspecies
+# names when they have one in NFI data. Now I can use the new "climplant2" to enrich the NFI
+# floristic data once again without subspecies-species mismatches. 
+
+
+### Updated enrichment (with matching subspecies)_______________________________
+climplant2 |> dplyr::filter(species != "Polygonatum officinale") -> ttt
+nfi_taxify3 <- taxify::add_data(x = nfi_taxify2, 
+                                data = ttt, species_col = "species")
+# Checking results:
+nfi_taxify3 |> dplyr::filter(!is.na(yearmeanmean)) |>
+  dplyr::select(accepted_name,yearmeanmean) -> ttt # 960 NFI taxa with ClimPlant temperatures.
+ttt2 <- climplant2$species[!climplant2$species %in% ttt$accepted_name]
+# Now only 247 ClimPlant records are still unmatched in the NFI data. As there a still a few
+# resolution problems, I will add another matching round.
+
+
+### Taxifying unmatched records_________________________________________________
+tt <- taxify::taxify(x = ttt2,
+                     backbone = c("euromed", "col", "gbif", "fungorum"),
+                     region = "Europe", range = "present")
+
+tt |> dplyr::select(input_name, accepted_name) |> 
+  dplyr::rename(species = input_name) |> 
+  dplyr::filter(species != "Polygonatum officinale") -> tt
+dplyr::left_join(x = climplant2, y = tt, by = "species") |> 
+  dplyr::mutate(
+    species = dplyr::case_when(
+      is.na(accepted_name) ~ species,
+      !is.na(accepted_name) ~ accepted_name
+      )
+    ) -> climplant3
+
+
+### Updated enrichment (round 3)________________________________________________
+climplant3 |> dplyr::filter(species != "Polygonatum officinale") -> ttt
+nfi_taxify3 <- taxify::add_data(x = nfi_taxify2, 
+                                data = ttt, species_col = "species")
+# Checking results:
+nfi_taxify3 |> dplyr::filter(!is.na(yearmeanmean)) |>
+  dplyr::select(accepted_name,yearmeanmean) -> ttt # 960 NFI taxa with ClimPlant temperatures.
+ttt2 <- climplant3$species[!climplant3$species %in% ttt$accepted_name]
+# Now only 239 ClimPlant records are still unmatched in the NFI data. There are two remaining
+# problematic mismatches (perhaps more) that I will correct manually.
+
+nfi_taxify3[nfi_taxify3$accepted_name == "Chamaenerion angustifolium subsp. angustifolium", 
+            c("yearmeanmean", "yearmeanmedian", "yearmean05", "yearmean95")] <- c(6.4588659,	
+                                                                                  6.89512499,
+                                                                                  -1.134394134,
+                                                                                  13.281723)
+nfi_taxify3[nfi_taxify3$accepted_name == "Potentilla erecta aggr.", 
+            c("yearmeanmean", "yearmeanmedian", "yearmean05", "yearmean95")] <- c(6.9516713,	
+                                                                                  6.8865420,	
+                                                                                  0.274141369,	
+                                                                                  15.042098)
+
+# MAJ PPT DEMAIN:
+# 1) Ex. {taxify} hybrids et add_eive.
+# 2) Ex. {taxify} subsp. et add_data.
+# 3) Group by YEAR + summarise MEAN(elev) and plot(elevation~year)
+nfi_plots2 |> dplyr::group_by(campagne.x) |> 
+  dplyr::summarise(mean_elevation = mean(elevation, na.rm = TRUE)) |> 
+  plot(mean_elevation~campagne.x)
+
+
+
+nfi_taxify3 |> dplyr::filter(grepl("arenaria", x = accepted_name, ignore.case = T)) |>
+  dplyr::select(input_name, matched_name, accepted_name, yearmeanmean)
+
+
+
+
 
 ##### TO DO§§§ -----
 # 1) Join with ClimPlant and Harmonise + EcoPlant !
