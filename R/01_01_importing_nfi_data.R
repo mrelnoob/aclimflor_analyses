@@ -524,9 +524,6 @@ nfi_taxify3[nfi_taxify3$accepted_name == "Potentilla erecta aggr.",
 # 1) Ex. {taxify} hybrids et add_eive.
 # 2) Ex. {taxify} subsp. et add_data.
 # 3) Group by YEAR + summarise MEAN(elev) and plot(elevation~year)
-nfi_plots2 |> dplyr::group_by(campagne.x) |> 
-  dplyr::summarise(mean_elevation = mean(elevation, na.rm = TRUE)) |> 
-  plot(mean_elevation~campagne.x)
 
 
 
