@@ -507,22 +507,24 @@ nfi_taxify3 <- taxify::add_data(x = nfi_taxify2,
 nfi_taxify3 |> dplyr::filter(!is.na(yearmeanmean)) |>
   dplyr::select(accepted_name,yearmeanmean) -> ttt # 962 NFI taxa with ClimPlant temperatures.
 ttt2 <- climplant3$species[!climplant3$species %in% ttt$accepted_name]
-# Now only 237 ClimPlant records are still unmatched in the NFI data. 
+# Now only 237 ClimPlant records are still unmatched in the NFI data. Most of them are species
+# exotic to France, hydrophytes or mountain species. But I still found at least 5 problematic
+# unmatch taxa that I will manually assign.
 
-# As there a still a few
-# resolution problems, I will add another matching round.
+
+### Updated enrichment (round 4)________________________________________________
 
 
-ttt3 <- as.data.frame(ttt2)
+# ASSIGN!!!
 
-nfi_taxify3 |> dplyr::filter(grepl("atropa ", x = accepted_name, ignore.case = T)) |>
-  dplyr::select(input_name, matched_name, accepted_name, yearmeanmean)
-
-# CHECK§§§§
-
-# Salvia nemorosa ==> Salvia ×sylvestris
 # Atropa bella-donna ==> Atropa belladonna
+# Epilobium angustifolium ==> CCCCCCCCCCCCCCCCCCCCCCCCC
+# Peucedanum alsaticum ==> Xanthoselinum alsaticum subsp. alsaticum
+# Potentilla erecta aggr. ==> CCCCCCCCCCCCCCCCCCCCCCCCC
+# Salvia nemorosa ==> Salvia ×sylvestris
 
+nfi_taxify3 |> dplyr::filter(grepl("githago", x = accepted_name, ignore.case = T)) |>
+  dplyr::select(input_name, matched_name, accepted_name, yearmeanmean)
 
 
 
