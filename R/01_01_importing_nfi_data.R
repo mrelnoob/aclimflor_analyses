@@ -580,23 +580,113 @@ rm(climplant, climplant2, tt, ttt, ttt2,
 
 ecoplant <- readr::read_csv2(file = here::here("data/ecoplant_iv_2026.csv"))
 
-climplant |> dplyr::rename(species = ...1) |> 
-  dplyr::rename_with(tolower) |>
-  dplyr::select(species:yearmean95) |> 
-  dplyr::filter(species != "Polygonatum officinale") -> climplant
-summary(climplant) 
-# "Polygonatum officinale" is removed as it is considered a synonym of "Polygonatum odoratum" 
-# and it causes problems with {taxify} as both exist in the data (see next section).
+ecoplant |> dplyr::rename_with(tolower) |>
+  dplyr::select(nom_taxref_13, t_tmoy_gegout_2006, t_tmin01_gegout_2006) |> 
+  dplyr::filter(!is.na(t_tmoy_gegout_2006) | !is.na(t_tmin01_gegout_2006)) -> ecoplant
+summary(ecoplant) 
 
 
 
 ### ...... 2.1.4.2. Initial EcoPlant join to NFI flora -----------------------
 # ============================================================================ #
 
+### Initial data enrichment_____________________________________________________
+nfi_taxify4 <- taxify::add_data(x = nfi_taxify3, 
+                                data = ecoplant, species_col = "nom_taxref_13")
+
+
+### Checking unmatched records__________________________________________________
+nfi_taxify4 |> dplyr::filter(!is.na(t_tmoy_gegout_2006)) |>
+  dplyr::select(accepted_name,t_tmoy_gegout_2006) -> ttt # 521 NFI taxa with EcoPlant temperatures.
+ecoplant |> dplyr::filter(!is.na(t_tmoy_gegout_2006)) -> tt
+ttt2 <- tt$nom_taxref_13[!tt$nom_taxref_13 %in% ttt$accepted_name]
+# To create a list of the EcoPlant taxa that had no match in the NFI surveys. There are 129
+# unmatched taxa, which is rather surprising. A quick check showed that we clearly have the 
+# same subspecies problem as for ClimPlant data.
+
+
+
+### ...... 2.1.4.3. Corrected EcoPlant join to NFI flora --------------------
+# ============================================================================ #
+
+### Taxifying unmatched records_________________________________________________
+tt <- taxify::taxify(x = ttt2,
+                     backbone = c("euromed", "col", "gbif", "fungorum"),
+                     region = "Europe", range = "present")
+
+ecoplant_taxify_anomalies <- taxify::inspect(tt) # Gives 32 anomalies that need to be checked.
+
+nfi_taxify4 |> dplyr::filter(grepl("Cytisus spinosus", x = input_name, ignore.case = T)) |>
+  dplyr::select(input_name, accepted_name, t_tmoy_gegout_2006, t_tmin01_gegout_2006)
 
 
 
 
+
+tt |> dplyr::select(input_name, accepted_name) |> 
+  dplyr::rename(species = input_name) -> tt
+
+dplyr::left_join(x = climplant, y = tt, by = "species") |> 
+  dplyr::mutate(
+    species = dplyr::case_when(
+      is.na(accepted_name) ~ species,
+      !is.na(accepted_name) ~ accepted_name
+    )
+  ) -> climplant2
+
+
+### Updated enrichment (round 2)________________________________________________
+nfi_taxify3 <- taxify::add_data(x = nfi_taxify2, 
+                                data = climplant2, species_col = "species")
+# Checking results:
+nfi_taxify3 |> dplyr::filter(!is.na(yearmeanmean)) |>
+  dplyr::select(accepted_name,yearmeanmean) -> ttt # Still 794 NFI taxa with ClimPlant temp.
+ttt2 <- climplant2$species[!climplant2$species %in% ttt$accepted_name]
+# Now only 382 ClimPlant records are still unmatched in the NFI data. Most of them are either
+# truly absent from the NFI data or belong to unmatched subspecies.
+
+
+
+
+
+
+
+
+
+
+# ### Updating ClimPlant names for unmatched subspecies__________________________
+# missing_matches <- tibble::tibble(species = unique(ttt2)) |> # 'ttt2' must be a simple vector!
+#   dplyr::mutate(subspecies = purrr::map(species, ~ nfi_taxify3$accepted_name[
+#     stringr::str_detect(nfi_taxify3$accepted_name, 
+#                         stringr::regex(stringr::str_escape(.x), ignore_case = TRUE))])) |>
+#   tidyr::unnest_longer(subspecies) # To unlist the resulting column.
+# # To summarise, this chunk creates a tibble with two columns: 
+# #   - 'species' = the list of unmatched ClimPlant taxa.
+# #   - 'subspecies' = all the accepted names of 'nfi_taxify3' that partially match the names found
+# #      in 'species'. If several subspecies are present for the same species, the species name
+# #      is repeated in the 'species' column. 
+# 
+# dplyr::full_join(x = climplant2, y = missing_matches, by = "species") |> 
+#   dplyr::mutate(
+#     species = dplyr::case_when(
+#       is.na(subspecies) ~ species,
+#       !is.na(subspecies) ~ subspecies)) -> climplant3
+# # The simplest solution I found was to replace the Climplant species names with their subspecies
+# # names when they have one in NFI data. Now I can use the new "climplant3" to enrich the NFI
+# # floristic data once again without subspecies-species mismatches. Of course, some values will
+# # be the same for different subspecies.
+# 
+# 
+# ### Updated enrichment (round 3)________________________________________________
+# nfi_taxify3 <- taxify::add_data(x = nfi_taxify2, 
+#                                 data = climplant3, species_col = "species")
+# # Checking results:
+# nfi_taxify3 |> dplyr::filter(!is.na(yearmeanmean)) |>
+#   dplyr::select(accepted_name,yearmeanmean) -> ttt # 962 NFI taxa with ClimPlant temperatures.
+# ttt2 <- climplant3$species[!climplant3$species %in% ttt$accepted_name]
+# # Now only 237 ClimPlant records are still unmatched in the NFI data. Most of them are species
+# # exotic to France, hydrophytes or mountain species. But I still found at least 6 problematic
+# # unmatch taxa that I will manually assign.
 
 
 
