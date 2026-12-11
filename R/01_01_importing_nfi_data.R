@@ -1,11 +1,11 @@
 # ---------------------------------------------------------------------------- #
 ############## *-------------------------------------------------* #############
-################### Import and preparation of the NFI data #####################
+############### Import and cleaning of the NFI and trait data ##################
 ############## *-------------------------------------------------* #############
 # ---------------------------------------------------------------------------- #
 
 # This script contains the code to import and clean the National Forest Inventory (NFI) 
-# data used in this study.
+# data as well as the trait data used in this study.
 
 
 
@@ -151,7 +151,6 @@ nfi_plots2 <- dplyr::left_join(x = nfi_plots1, y = nfi_ecology,
                        by = "idp", keep = TRUE,
                        relationship = "one-to-one") # To tell {dplyr} that each row in X
 # should only match one row in y.
-summary(nfi_plots2)
 
 
 ### Selecting plots as a function of elevation and date_________________________
@@ -175,7 +174,20 @@ nfi_plots2 |> dplyr::filter(
   !(obsveget %in% c(1, 2, 6)), # Drops plots that were disturbed by a fire, a storm, or a 
   # flood.
   ) -> nfi_plots2
-summary(nfi_plots2)
+
+
+### Marginal formatting_________________________________________________________
+nfi_plots2 |> 
+  dplyr::select(-visite, -idp.y, -obsdate) |> 
+  dplyr::rename(idp = idp.x,
+                x_coord = xl,
+                y_coord = yl) |> 
+  dplyr::mutate(dplyr::across(dplyr::where(is.factor), 
+                              ~ forcats::fct_recode(.x, NULL = ""))) -> nfi_plots2 # The
+# last line of code transforms all empty cells (in factor variables) into NA (= NULL). For
+# character variables, the {forcats} function should be replaced by: dplyr::na_if(.x, "").
+# The ".x" part means that the sub-function part of the function should be applied to
+# all selected columns or groups. 
 
 
 
@@ -191,7 +203,10 @@ nfi_flora |> dplyr::mutate(
   dplyr::select(!inco_flor) -> nfi_flora
 
 
-### Selecting only floristic data belonging to the selected plots_______________
+
+### ...... 1.1.3.1. Filtering floristic data belonging to selected plots -----
+# ============================================================================ #
+
 tt <- nfi_plots2$idp.x
 nfi_flora |> dplyr::filter(idp %in% tt) -> nfi_flora2
 summary(nfi_flora2) # It yields ca. 1,552,000 plant observations.
@@ -204,16 +219,16 @@ length(unique(nfi_flora2$cd_ref)) # With 3309 unique taxa.
 
 ########### *-----------------------------------------------------* ############
 ############### *********************************************** ################
-# ---------------------------------------------------------- #
-##### 2. Computing CTI (Commununity Temperature Indices) #####
-# ---------------------------------------------------------- #
+# ---------------------------------------------------- #
+##### 2. Importing and cleaning species trait data #####
+# ---------------------------------------------------- #
 ##### __________________________ #####
 # ---------------------------------------------------------------------------- #
-##### .. 2.1. Extracting the species thermal niche values --------------------
+##### .. 2.1. Harmonising NFI flora taxonomy ---------------------------------
 # ---------------------------------------------------------------------------- #
-# ____________________________________________________
-### .... 2.1.1. Assigning species names to plants ----
-# ____________________________________________________
+# _______________________________________________________________
+### .... 2.1.1. Assigning species names to floristic records ----
+# _______________________________________________________________
 
 ### ...... 2.1.1.1. Importing and filtering TAXREF ---------------------------
 # ============================================================================ #
@@ -241,41 +256,9 @@ summary(nfi_flora2) # There are over 120,000 bryophytes or lichens (e.g. Cladoni
 
 
 
-# ___________________________________________________________
-### .... 2.1.2. Pairing with EIVE and {taxify} databases ----
-# ___________________________________________________________
-
-### ...... 2.1.2.1. Importing the actual EIVE data ---------------------------
-# ============================================================================ #
-
-# # The actual pairing with EIVE values will be done using {taxify} but we still load the original
-# # EIVE data in order to correct for pairing errors (cf. below).
-# eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"),
-#                          col_types = readr::cols(
-#                            TaxonConcept = readr::col_factor(),
-#                            UUID = readr::col_factor(),
-#                            TaxonRank = readr::col_factor(),
-#                            AccordingTo = readr::col_factor()))
-# summary(eive)
-#
-# # The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, as EIVE uses
-# # the multiplication symbol ('×', short-cut is alt+0215) with usually no space after (but there
-# # are many exceptions), while TaxRef uses the regular 'x' symbol with always a space after. It
-# # is clear that it creates mismatches among databases, even with {taxify}.
-# eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
-# nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |>
-#   droplevels() -> ttt
-# as.data.frame(levels(ttt$valid_name)) -> ttt
-# rm(ttt)
-
-# # So we have to harmonise that:
-# eive |> dplyr::mutate(TaxonConcept =
-#                       stringr::str_replace_all(TaxonConcept, " ×", " x ")) -> eive
-
-
-
-### ...... 2.1.2.2. Taxonomic resolution using {taxify} ----------------------
-# ============================================================================ #
+# _____________________________________________________
+### .... 2.1.2. Taxonomic resolution with {taxify} ----
+# _____________________________________________________
 
 taxify::install_backbones(backbones = c("col", "gbif", "euromed", "fungorum")) # To install 
 # the {taxify} backbones: Catalogue of Life, GBIF, Euro+Med PlantBase, Species Fungorum Plus.
@@ -373,14 +356,53 @@ tt[tt$input_name == "Taraxacum officinale",
 tt[tt$input_name == "Thymelaea calycina",
             "accepted_name"] <- "Thymelaea tinctoria" # Homotypic synonym.
 # All remaining taxa without EIVE values are either exotic species, bryophytes or, in rare cases,
-# rare species that are missing in the EIVE database. 
+# rare species that are missing in the EIVE database.
+nfi_taxify1 <- tt
 
 
 
-### ...... 2.1.2.3. Traits enrichment (EIVE, Zanne, LEDA) using {taxify} -----
-# ============================================================================ #
 
-tt |> taxify::add_zanne() |> # Adding the woodiness value from Zanne et al. (2014).
+
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 2.2. Adding EIVE data -----------------------------------------------
+# ---------------------------------------------------------------------------- #
+# ____________________________________________________
+### .... 2.2.1. Importing the actual EIVE dataset ----
+# ____________________________________________________
+
+# # The actual pairing with EIVE values will be done using {taxify} but we still load the original
+# # EIVE data in order to correct for pairing errors (cf. below).
+# eive <- readr::read_csv2(file = here::here("data/EIVE_dengler2023.csv"),
+#                          col_types = readr::cols(
+#                            TaxonConcept = readr::col_factor(),
+#                            UUID = readr::col_factor(),
+#                            TaxonRank = readr::col_factor(),
+#                            AccordingTo = readr::col_factor()))
+# summary(eive)
+#
+# # The EIVE database doesn't share the same nomenclature than TaxRef for hybrids, as EIVE uses
+# # the multiplication symbol ('×', short-cut is alt+0215) with usually no space after (but there
+# # are many exceptions), while TaxRef uses the regular 'x' symbol with always a space after. It
+# # is clear that it creates mismatches among databases, even with {taxify}.
+# eive |> dplyr::filter(grepl(' ×', x = TaxonConcept, ignore.case = T)) -> ttt
+# nfi_flora2 |> dplyr::filter(grepl(' x', x = valid_name, ignore.case = T)) |>
+#   droplevels() -> ttt
+# as.data.frame(levels(ttt$valid_name)) -> ttt
+# rm(ttt)
+
+# # So we have to harmonise that:
+# eive |> dplyr::mutate(TaxonConcept =
+#                       stringr::str_replace_all(TaxonConcept, " ×", " x ")) -> eive
+
+
+
+# __________________________________________________________________
+### .... 2.2.2. Adding EIVE, Zanne and LEDA data using {taxify} ----
+# __________________________________________________________________
+
+nfi_taxify1 |> 
+  taxify::add_zanne() |> # Adding the woodiness value from Zanne et al. (2014).
   taxify::add_eive(cols = "all") |> # Adding traits from the EIVE database (Dengler et al., 2023).
   taxify::add_leda() -> nfi_taxify2 # Adding traits from the LEDA database (Kleyer et al., 2008).
 
@@ -394,16 +416,19 @@ nfi_taxify2 |> dplyr::filter(is.na(eive_temperature)) |>
 # belong to bryophytes and monotypic names (e.g. family or genus name alone). Most are exotic 
 # species or rare taxa (e.g. subspecies). A few were also mispelled taxa (e.g. hybrids). All 
 # were checked and, when possible, the name of the closest synonym or supraspecies was assigned
-# (cf. 2nd batch of assignment above).
+# (cf. 2nd batch of assignment in the previous sections).
 
 
 
-# ______________________________________________________
-### .... 2.1.3. Pairing with the ClimPlant database ----
-# ______________________________________________________
 
-### ...... 2.1.3.1. Importing the ClimPlant database -------------------------
-# ============================================================================ #
+
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 2.3. Adding ClimPlant data ------------------------------------------
+# ---------------------------------------------------------------------------- #
+# _________________________________________________________
+### .... 2.3.1. Importing the actual ClimPlant dataset ----
+# _________________________________________________________
 
 climplant <- readr::read_csv(file = here::here("data/climplant_summaryfile_V2.0.csv"), 
                              na = "#N/A")
@@ -417,8 +442,9 @@ summary(climplant)
 
 
 
-### ...... 2.1.3.2. Initial ClimPlant join to NFI flora ----------------------
-# ============================================================================ #
+# ______________________________________________________
+### .... 2.3.2. Initial ClimPlant join to NFI flora ----
+# ______________________________________________________
 
 ### Initial data enrichment_____________________________________________________
 nfi_taxify3 <- taxify::add_data(x = nfi_taxify2, 
@@ -444,8 +470,9 @@ ttt2 <- climplant$species[!climplant$species %in% ttt$accepted_name]
 
 
 
-### ...... 2.1.3.3. Corrected ClimPlant join to NFI flora --------------------
-# ============================================================================ #
+# ___________________________________________
+### .... 2.3.3. Corrected ClimPlant join ----
+# ___________________________________________
 
 ### Taxifying unmatched records_________________________________________________
 tt <- taxify::taxify(x = ttt2,
@@ -557,20 +584,17 @@ ttt2 <- climplant3$species[!climplant3$species %in% ttt$accepted_name]
 # records; note that 'ttt2' indicates 236 because it doesn't count the 5 taxa above for which 
 # we assigned values to different names).
 
-rm(climplant, climplant2, tt, ttt, ttt2,
-   climplant_taxify_anomalies, missing_matches, nfi_taxify_anomalies,
-   nfi_taxify, nfi_taxify2,
-   nfi_plots1,
-   taxref, taxref_nfi_names)
 
 
 
-# ______________________________________________________
-### .... 2.1.4. Pairing with the EcoPlant database ----
-# ______________________________________________________
 
-### ...... 2.1.4.1. Importing the EcoPlant database --------------------------
-# ============================================================================ #
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 2.4. Adding EcoPlant data -------------------------------------------
+# ---------------------------------------------------------------------------- #
+# ________________________________________________________
+### .... 2.4.1. Importing the actual EcoPlant dataset ----
+# ________________________________________________________
 
 ecoplant <- readr::read_csv2(file = here::here("data/ecoplant_iv_2026.csv"))
 
@@ -581,8 +605,9 @@ summary(ecoplant)
 
 
 
-### ...... 2.1.4.2. Initial EcoPlant join to NFI flora -----------------------
-# ============================================================================ #
+# _____________________________________________________
+### .... 2.4.2. Initial EcoPlant join to NFI flora ----
+# _____________________________________________________
 
 ### Initial data enrichment_____________________________________________________
 nfi_taxify4 <- taxify::add_data(x = nfi_taxify3, 
@@ -600,8 +625,9 @@ ttt2 <- tt$nom_taxref_13[!tt$nom_taxref_13 %in% ttt$accepted_name]
 
 
 
-### ...... 2.1.4.3. Corrected EcoPlant join to NFI flora --------------------
-# ============================================================================ #
+# __________________________________________
+### .... 2.4.3. Corrected EcoPlant join ----
+# __________________________________________
 
 ### Taxifying unmatched records_________________________________________________
 tt <- taxify::taxify(x = ttt2,
@@ -700,11 +726,96 @@ ttt2 <- tt$nom_taxref_13[!tt$nom_taxref_13 %in% ttt$accepted_name]
 # Now only 12 EcoPlant taxa are still unmatched, but they simply don't exist in the NFI data.
 
 
+
+
+
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 2.5. Cleaning and formatting ----------------------------------------
+# ---------------------------------------------------------------------------- #
+
+nfi_taxify4 |> 
+  dplyr::select(-matched_name, -taxon_id, -accepted_id, 
+                -(authorship:backbone_version), -taxon_group,
+                -(qualifier:hybrid_type), -(uuid:accordingto), -raunkiaer_variable,
+                -data_accepted_name, -subspecies, -data_subspecies) |> 
+  tibble::as.tibble() -> nfi_taxify_final
+
+nfi_taxify_final |> 
+  dplyr::relocate(raunkiaer_life_form:floating_capacity_1week_pct, .after = life_form) |> 
+  dplyr::relocate(eiveres_n_nw3:eiveres_n_n, .after = eive_nutrients) |> 
+  dplyr::relocate(eiveres_r_nw3:eiveres_r_n, .after = eive_reaction) |> 
+  dplyr::relocate(eiveres_l_nw3:eiveres_l_n, .after = eive_light) |> 
+  dplyr::relocate(eiveres_m_nw3:eiveres_m_n, .after = eive_moisture) |> 
+  dplyr::relocate(eiveres_t_nw3:eiveres_t_n, .after = eive_temperature) |> 
+  dplyr::rename(eive_nut_nw = eiveres_n_nw3) |> 
+  dplyr::rename(eive_nut_ref = eiveres_n_n) |> 
+  dplyr::rename(eive_ph = eive_reaction) |> 
+  dplyr::rename(eive_ph_nw = eiveres_r_nw3) |> 
+  dplyr::rename(eive_ph_ref = eiveres_r_n) |> 
+  dplyr::rename(eive_light_nw = eiveres_l_nw3) |> 
+  dplyr::rename(eive_light_ref = eiveres_l_n) |> 
+  dplyr::rename(eive_moist_nw = eiveres_m_nw3) |> 
+  dplyr::rename(eive_moist_ref = eiveres_m_n) |> 
+  dplyr::rename(eive_temp_nw = eiveres_t_nw3) |> 
+  dplyr::rename(eive_temp_ref = eiveres_t_n) |> 
+  dplyr::rename(climplant_temperature = yearmeanmean) |> 
+  dplyr::rename(climplant_temp_median = yearmeanmedian) |> 
+  dplyr::rename(climplant_temp_5p = yearmean05) |> 
+  dplyr::rename(climplant_temp_95p = yearmean95) |> 
+  dplyr::rename(ecoplant_temperature = t_tmoy_gegout_2006) |> 
+  dplyr::rename(ecoplant_temp_min01 = t_tmin01_gegout_2006) -> nfi_taxify_final
+
+
+
+
+
+########### *-----------------------------------------------------* ############
+############### *********************************************** ################
+# ------------------------------------- #
+##### 3. Exporting cleaned datasets #####
+# ------------------------------------- #
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 3.1. NFI sub-datasets -----------------------------------------------
+# ---------------------------------------------------------------------------- #
+
+### Exporting the filtered NFI floristic records________________________________
+readr::write_csv2(x = nfi_flora2, 
+                  file = here::here("output", "tables", "nfi_flora_clean.csv"))
+
+
+### Exporting the filtered and enriched NFI plots_______________________________
+readr::write_csv2(x = nfi_plots2, 
+                  file = here::here("output", "tables", "nfi_plots_clean.csv"))
+
+
+### Exporting the plots XYZ coordinates (for the extracting climate data)_______
+nfi_plots2 |> 
+  dplyr::select(idp, x_coord, y_coord, elevation) -> tt # For ClimateEU, the CSR should
+# probably be converted to WGS84 ?????????
+# readr::write_csv2(x = tt, 
+#                   file = here::here("output", "tables", "nfi_xyz_clean.csv"))
+ 
+# readr::write_csv2(x = nfi_flora2, 
+#                   file = here::here("output", "tables", "nfi_flora_clean.csv"))
+
+
+### Exporting the filtered and enriched NFI plots_______________________________
+readr::write_csv2(x = nfi_taxify_final, 
+                  file = here::here("output", "tables", "nfi_traits_clean.csv"))
+summary(nfi_taxify_final)
+
+
 ##### TO DO§§§ -----
 # 3) Join with NFI flora.
 
 
 
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 2.2. COMPUTING STI -------------------------
+# ---------------------------------------------------------------------------- #
 
 
 
@@ -726,17 +837,6 @@ ttt2 <- tt$nom_taxref_13[!tt$nom_taxref_13 %in% ttt$accepted_name]
 #   grepl('Betula pendula', LB_NOM)) -> tt
 # taxref |> dplyr::filter( # To search for a string in any column.
 #   dplyr::if_any(.cols = dplyr::everything(), ~ grepl('Bryophytes', .))) -> tt
-
-
-
-
-##### __________________________ #####
-# ---------------------------------------------------------------------------- #
-##### .. 2.2. COMPUTING STI -------------------------
-# ---------------------------------------------------------------------------- #
-
-
-
 
 
 
