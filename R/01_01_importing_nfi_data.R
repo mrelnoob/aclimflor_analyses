@@ -807,19 +807,11 @@ readr::write_csv2(x = nfi_taxify_final,
 summary(nfi_taxify_final)
 
 
-##### TO DO§§§ -----
-# 3) Join with NFI flora.
 
 
 
-##### __________________________ #####
-# ---------------------------------------------------------------------------- #
-##### .. 2.2. COMPUTING STI -------------------------
-# ---------------------------------------------------------------------------- #
-
-
-
-
+########### *-----------------------------------------------------* ############
+############### *********************************************** ################
 ##### SEARCH CODES #####
 # nfi_taxify |> dplyr::filter(grepl("Festuca p", x = input_name, ignore.case = T)) |>
 #   dplyr::select(input_name, matched_name, accepted_name)
@@ -838,24 +830,3 @@ summary(nfi_taxify_final)
 # taxref |> dplyr::filter( # To search for a string in any column.
 #   dplyr::if_any(.cols = dplyr::everything(), ~ grepl('Bryophytes', .))) -> tt
 
-
-
-
-
-########### *-----------------------------------------------------* ############
-############### *********************************************** ################
-###### TODOLIST§§§ ####
-# (1) On garde d'abord les PLACETTE des années 2020-2025, et critères de sélection déjà 
-#     validés. CHECK
-# (2) On charge les FLORE et on ne garde que les relevés correspondant aux placettes 
-#     de (1). CHECK
-# (3) On associe les noms validés TAXREF à chaque taxon de sous-bois. CHECK
-# (4) On associe les noms validés EURO+MED PLANTBASE à chaque taxon de sous-bois.
-# (5) On extrait les EIVE pour chaque taxon.
-# (6) On extrait les valeurs CLIMPLANT pour chaque taxon. 
-# (XXX) On voit plus tard pour :
-#     (a) Les colonnes à garder et autres critères de sélection.
-#     (b) Les autres tables.
-# (XXX) On répète les étapes précédentes pour toutes les espèces (sous-bois + arbres) pour
-#       créer une BDD de bioindication pour TOUTES les espèces de l'IFN (quelle que soit 
-#       l'année).
