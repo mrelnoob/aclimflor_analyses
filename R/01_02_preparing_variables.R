@@ -15,7 +15,8 @@
 # ---------------------------------------------------------------------------- #
 
 ## Importing the plot dataset___________________________________________________
-nfi_plots <- readr::read_csv2(file = here::here("output/tables/nfi_plots_clean.csv"))
+nfi_plots <- readr::read_csv2(file = here::here("output/tables/nfi_plots_clean.csv"),
+                              col_types = readr::cols(idp = readr::col_factor()))
 nfi_plots |> 
   dplyr::mutate(dplyr::across(where(is.character), factor)) |> 
   dplyr::select(-campagne.y) |> 
@@ -24,7 +25,8 @@ nfi_plots |>
 
 ## Importing the floristic dataset______________________________________________
 nfi_flora <- readr::read_csv2(file = here::here("output/tables/nfi_flora_clean.csv"),
-                              col_types = readr::cols(cd_ref = readr::col_factor(),
+                              col_types = readr::cols(idp = readr::col_factor(),
+                                                      cd_ref = readr::col_factor(),
                                                       valid_name = readr::col_factor(),
                                                       inpn_group = readr::col_factor()))
 nfi_flora |> 
@@ -52,82 +54,13 @@ nfi_traits[nfi_traits$accepted_name == "Atropa belladonna",
 
 
 ################# ******************************************** #################
-# -------------------------------------- #
-##### 2. Computing and comparing CTI #####
-# -------------------------------------- #
+# ---------------------------------------------------------------------- #
+##### 2. Computing and comparing CTI (community temperature indices) #####
+# ---------------------------------------------------------------------- #
 ##### __________________________ #####
-# ---------------------------------------------------------------------------- #
-##### .. 2.1. Computing CTI (community temperature indices) ------------------
-# ---------------------------------------------------------------------------- #
-# _________________________________
-### .... 2.1.1. Preparing data ----
-# _________________________________
-
-### Joining floristic and trait data____________________________________________
-nfi_flora <- dplyr::left_join(x = nfi_flora, y = nfi_traits, 
-                               by = "input_name", 
-                               relationship = "many-to-one") # To tell {dplyr} that each row 
-# in Y can have multiple matches in X.
-
-
-### Data cleaning and formatting________________________________________________
-# Dropping most bryophytes:
-nfi_flora |> 
-  dplyr::filter(!inpn_group %in% c("Mousses", 
-                                   "Hépatiques et Anthocérotes", 
-                                   "Autres")) -> nfi_flora
-
-
-
-# __________________________________________
-### .... 2.1.2. Some summary statistics ----
-# __________________________________________
-nfi_flora |> 
-  dplyr::group_by(accepted_name) |> 
-  dplyr::summarise(
-    idp = dplyr::first(idp), 
-    accepted_name = dplyr::first(accepted_name), 
-    rank = dplyr::first(rank), 
-    raunkiaer_life_form = dplyr::first(raunkiaer_life_form), 
-    eive_temperature = dplyr::first(eive_temperature), 
-    climplant_temperature = dplyr::first(climplant_temperature), 
-    ecoplant_temperature = dplyr::first(ecoplant_temperature)) |> 
-  dplyr::filter(rank %in% c("species", "subspecies", "variety", "form")) |> 
-  summary()
-# Without explicit bryophytes, fungi and higher order taxa (above species), the kept NFI 
-# records contains 2652 unique taxa, for which we have:
-#   - 2586 EIVE-based species temperature indices (STI) [only 66 NA, linked to exotic species].
-#   - 957 ClimPlant-based STI [1695 NA].
-#   - 586 EcoPlant-based STI [2066 NA].
-
-
-nfi_traits |> 
-  dplyr::filter(is.na(eive_temperature) & !is.na(ecoplant_temperature)) |> 
-  dplyr::select(input_name, accepted_name, 
-                eive_temperature, climplant_temperature, ecoplant_temperature, life_form)
-# Furthermore, there are no cases for which a ClimPlant STI is reported while an EIVE STI is 
-# not, but there are 35 species that have an EcoPlant STI and no EIVE ones. 
-
-
-nfi_flora |> dplyr::group_by(idp) |> 
-  dplyr::summarise(nb_species = dplyr::n(),
-                   nb_na_sti_eive = sum(is.na(eive_temperature)),
-                   nb_na_sti_climplant = sum(is.na(climplant_temperature)),
-                   nb_na_sti_ecoplant = sum(is.na(ecoplant_temperature))) -> nfi_counts
-# There 65201 plots remaining.
-nfi_plots <- dplyr::right_join(x = nfi_plots, y = nfi_counts, 
-                              by = "idp", 
-                              relationship = "one-to-one")
-nfi_plots |> dplyr::relocate(datepoint, .after = idp) |>
-  dplyr::relocate(elevation, .after = y_coord) |> 
-  dplyr::relocate(nb_species:nb_na_sti_ecoplant, .after = ser) -> nfi_plots
-rm(nfi_counts)
-
-
-
-# ________________________________________________
-### .... 2.1.2. Computing relative abundances ----
-# ________________________________________________
+# ------------------------------------------- #
+##### .. 2.1. Preparing data ------------------
+# ------------------------------------------- #
 
 # As NFI abundance data is categorical, we have to convert the 5 cover classes into a numeric
 # cover approximation and compute relative abundances per plots in order to calculate 
@@ -142,15 +75,184 @@ nfi_flora |>
   )) |> 
   dplyr::relocate(abundance, .after = abond) -> nfi_flora
 
+
+
+# _____________________________________________________
+### .... 2.1.1. Joining floristic and trait tables ----
+# _____________________________________________________
+
+nfi_flora <- dplyr::left_join(x = nfi_flora, y = nfi_traits, 
+                               by = "input_name", 
+                               relationship = "many-to-one") # To tell {dplyr} that each row 
+# in Y can have multiple matches in X.
+
+
+
+# _______________________________________________________
+### .... 2.1.2. Filtering undergrowth floristic data ----
+# _______________________________________________________
+
+### Dropping bryophytes and monotypes taxa (i.e. genera, families)______________
 nfi_flora |> 
+  dplyr::filter(!inpn_group %in% c("Mousses", "Hépatiques et Anthocérotes", "Autres")) |> 
+  dplyr::filter(rank %in% c("species", "subspecies", "variety", "form")) -> nfi_flora
+
+
+### Dropping records belonging to upper strata__________________________________
+nfi_flora |> 
+  dplyr::filter(!campagne %in% c("2005", "2006")) |> # During the 2005 and 2006, floristic 
+  # records include large trees as well as smaller ones. 
+  dplyr::filter(canopy_height_m < 4 | raunkiaer_life_form == "Liana") -> nfi_lower_flora
+nfi_lower_flora$accepted_name |> droplevels() |> levels() |> length() # 1483 remaining taxa.
+# As the NFI floristic data contain records from all vegetation strata (depending on the year),
+# and as there is not information regarding the associated strata, we have to find tricks to
+# separate the undergrowth vegetation from the tree stratum. The problem is that there are many
+# missing values for the various variables we could use to filter observations, e.g.: life
+# form, canopy height. Furthermore, we cannot simply drop phanerophytes or woody species, as
+# many of them are actually very short species that experience the same microclimate as 
+# herbaceous species. So, for now, we kept the species whose MAX height is < 4 m as well as
+# liana species (that can be very long but on the ground).
+# This way, we keep 1483 taxa. 
+
+
+### Dropping woody taxa and phanerophytes_______________________________________
+nfi_lower_flora |> 
+  dplyr::filter(raunkiaer_life_form != "Phanerophyte") |> # NOTE: it also drops NA!
+  dplyr::filter(woodiness != "woody") -> nfi_herba_flora
+nfi_herba_flora$accepted_name |> droplevels() |> levels() |> length() # 904 remaining taxa.
+
+
+### Counting species and missing STI data_______________________________________
+nfi_lower_flora |> dplyr::group_by(idp) |> 
+  dplyr::summarise(nb_species = dplyr::n(),
+                   nb_na_sti_eive = sum(is.na(eive_temperature)),
+                   nb_na_sti_climplant = sum(is.na(climplant_temperature)),
+                   nb_na_sti_ecoplant = sum(is.na(ecoplant_temperature))) -> nfi_counts
+nfi_lower_plots <- dplyr::right_join(x = nfi_plots, y = nfi_counts, 
+                               by = "idp", 
+                               relationship = "one-to-one") # There 57516 plots remaining.
+nfi_lower_plots |> dplyr::relocate(datepoint, .after = idp) |>
+  dplyr::relocate(elevation, .after = y_coord) |> 
+  dplyr::relocate(nb_species:nb_na_sti_ecoplant, .after = ser) -> nfi_lower_plots
+
+nfi_herba_flora |> dplyr::group_by(idp) |> 
+  dplyr::summarise(nb_species = dplyr::n(),
+                   nb_na_sti_eive = sum(is.na(eive_temperature)),
+                   nb_na_sti_climplant = sum(is.na(climplant_temperature)),
+                   nb_na_sti_ecoplant = sum(is.na(ecoplant_temperature))) -> nfi_counts
+nfi_herba_plots <- dplyr::right_join(x = nfi_plots, y = nfi_counts, 
+                                     by = "idp", 
+                                     relationship = "one-to-one") # There 54505 plots remaining.
+nfi_herba_plots |> dplyr::relocate(datepoint, .after = idp) |>
+  dplyr::relocate(elevation, .after = y_coord) |> 
+  dplyr::relocate(nb_species:nb_na_sti_ecoplant, .after = ser) -> nfi_herba_plots
+rm(nfi_counts)
+
+
+
+# __________________________________________
+### .... 2.1.3. Some summary statistics ----
+# __________________________________________
+
+# nfi_flora |>
+#   dplyr::group_by(accepted_name) |>
+#   dplyr::summarise(
+#     idp = dplyr::first(idp),
+#     accepted_name = dplyr::first(accepted_name),
+#     rank = dplyr::first(rank),
+#     raunkiaer_life_form = dplyr::first(raunkiaer_life_form),
+#     eive_temperature = dplyr::first(eive_temperature),
+#     climplant_temperature = dplyr::first(climplant_temperature),
+#     ecoplant_temperature = dplyr::first(ecoplant_temperature)) |>
+#   summary()
+# # Without explicit bryophytes, fungi and higher order taxa (parental species), the kept NFI
+# # records contains 2652 unique taxa, for which we have:
+# #   - 2586 EIVE-based species temperature indices (STI) [only 66 NA, linked to exotic species].
+# #   - 957 ClimPlant-based STI [1695 NA].
+# #   - 586 EcoPlant-based STI [2066 NA].
+# 
+# nfi_lower_flora |>
+#   dplyr::group_by(accepted_name) |>
+#   dplyr::summarise(
+#     idp = dplyr::first(idp),
+#     accepted_name = dplyr::first(accepted_name),
+#     rank = dplyr::first(rank),
+#     raunkiaer_life_form = dplyr::first(raunkiaer_life_form),
+#     eive_temperature = dplyr::first(eive_temperature),
+#     climplant_temperature = dplyr::first(climplant_temperature),
+#     ecoplant_temperature = dplyr::first(ecoplant_temperature)) |>
+#   summary()
+# # For the undergrowth vegetation, we have 1483 unique taxa, with:
+# #   - 1482 EIVE-based STI [only 1 NA].
+# #   - 828 ClimPlant-based STI [655 NA].
+# #   - 392 EcoPlant-based STI [1091 NA].
+# 
+# nfi_herba_flora |>
+#   dplyr::group_by(accepted_name) |>
+#   dplyr::summarise(
+#     idp = dplyr::first(idp),
+#     accepted_name = dplyr::first(accepted_name),
+#     rank = dplyr::first(rank),
+#     raunkiaer_life_form = dplyr::first(raunkiaer_life_form),
+#     eive_temperature = dplyr::first(eive_temperature),
+#     climplant_temperature = dplyr::first(climplant_temperature),
+#     ecoplant_temperature = dplyr::first(ecoplant_temperature)) |>
+#   summary()
+# # For the undergrowth vegetation, we have 904 unique taxa, with:
+# #   - 904 EIVE-based STI [0 NA].
+# #   - 593 ClimPlant-based STI [311 NA].
+# #   - 255 EcoPlant-based STI [649 NA].
+# 
+# nfi_traits |>
+#   dplyr::filter(is.na(eive_temperature) & !is.na(ecoplant_temperature)) |>
+#   dplyr::select(input_name, accepted_name,
+#                 eive_temperature, climplant_temperature, ecoplant_temperature, life_form)
+# # Furthermore, there are no cases for which a ClimPlant STI is reported while an EIVE STI is
+# # not, but there are 35 species that have an EcoPlant STI and no EIVE ones.
+
+
+
+
+
+##### __________________________ #####
+# ------------------------------------------------------------- #
+##### .. 2.2. Computing abundance-weighted CTI ------------------
+# ------------------------------------------------------------- #
+# ______________________________________________
+### .... 2.2.1. For the lower stratum flora ----
+# ______________________________________________
+
+
+### With EIVE STI (species temperature indices) ???????
+nfi_lower_flora |> 
   dplyr::group_by(idp) |> 
-  dplyr::summarise(total_abund = sum(abundance))
+  dplyr::summarise(cti_abw_eive_lower = (sum(abundance * eive_temperature)/
+                                           sum(abundance))) # ABW is for abundance-weighted.
 
-### KEEP ONLY non-phanerophytes????
+  
+# CTI de 3.68 pour idp == 200042:
+nfi_lower_flora |> 
+  dplyr::filter(idp == "200042") |> 
+  dplyr::select(idp, accepted_name, abundance, eive_temperature) |> 
+  dplyr::mutate(produit = abundance*eive_temperature) -> tt
 
-summary(nfi_traits)
-summary(nfi_flora)
-colnames(nfi_flora)
+sum(tt$produit)/sum(tt$abundance) # 708.2209
+
+
+nfi_lower_flora |> 
+  dplyr::group_by(idp) |> 
+  dplyr::summarise(cti_abw_eive_lower = )
+
+
+
+colnames(nfi_lower_flora)
+
+
+
+# nfi_herba_flora |>
+#   dplyr::group_by(idp) |>
+#   dplyr::summarise(total_abund = sum(abundance))
+
 
 
 
