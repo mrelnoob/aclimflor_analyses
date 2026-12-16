@@ -322,6 +322,31 @@ readr::write_csv2(x = nfi_cti,
                   file = here::here("output", "tables", "nfi_cti.csv"))
 
 
+
+
+
+##### __________________________ #####
+# ------------------------------------------------------------------ #
+##### .. 2.3. Analysing correlations among CTI ---------------------
+# ------------------------------------------------------------------ #
+
+# To compute the correlation matrix:
+res.cor.cti <- round(stats::cor(nfi_cti[2:ncol(nfi_cti)], use = "complete.obs", 
+                                method = "spearman"), 2)
+# To compute a matrix of correlation p-values:
+res.pcor.cti <- ggcorrplot::cor_pmat(x = nfi_cti[2:ncol(nfi_cti)], method = "spearman")
+
+ggcorrplot::ggcorrplot(res.cor.cti, type = "upper",
+                       outline.col = "white",
+                       ggtheme = ggplot2::theme_gray,
+                       colors = c("#6D9EC1", "white", "red"),
+                       p.mat = res.pcor.cti,
+                       insig = "blank", 
+                       lower.method = "number",
+                       legend.title = "Spearman \ncorrelation \ncoefficient")
+
+### ASK MISTRAL??? ==> smaller numbers and no diag!!!
+
 colnames(nfi_lower_flora)
 summary(nfi_cti)
 
