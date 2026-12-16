@@ -59,21 +59,21 @@ nfi_traits[nfi_traits$accepted_name == "Atropa belladonna",
 # ---------------------------------------------------------------------- #
 ##### __________________________ #####
 # ------------------------------------------- #
-##### .. 2.1. Preparing data ------------------
+##### .. 2.1. Preparing data ----------------
 # ------------------------------------------- #
 
 # As NFI abundance data is categorical, we have to convert the 5 cover classes into a numeric
 # cover approximation and compute relative abundances per plots in order to calculate 
-# abundance-weighted CTI.
+# abundance or (rather) cover-weighted CTI.
 nfi_flora |> 
-  dplyr::mutate(abundance = dplyr::case_when(
+  dplyr::mutate(cover = dplyr::case_when(
     abond == 1 ~ 2.5,
     abond == 2 ~ 12.5,
     abond == 3 ~ 37.5,
     abond == 4 ~ 62.5,
     abond == 5 ~ 87.5
   )) |> 
-  dplyr::relocate(abundance, .after = abond) -> nfi_flora
+  dplyr::relocate(cover, .after = abond) -> nfi_flora
 
 
 
@@ -215,43 +215,121 @@ rm(nfi_counts)
 
 
 ##### __________________________ #####
-# ------------------------------------------------------------- #
-##### .. 2.2. Computing abundance-weighted CTI ------------------
-# ------------------------------------------------------------- #
+# ------------------------------------------------------------------ #
+##### .. 2.2. Computing weighted and unweighted CTI ----------------
+# ------------------------------------------------------------------ #
+
+# To create two functions to compute the weighted and unweighted CTI, which are nothing more
+# than community weighted means. These function include an argument enabling to return NA if
+# any variable used in the formula has a NA proportion >= 40% (by default):
+cti_wmean <- function(temp_var, weighting, max_na_prop = 0.4) {
+  if (mean(is.na(temp_var) | is.na(weighting)) >= max_na_prop) {
+    return(NA_real_)
+  }
+  # This 2nd test is required if one sets max_na_prop = 1, as sum() function returns 0 if all
+  # observations are NA, as the sum of an empty vector is 0 and not NA (= silent trap).
+  if (all(is.na(temp_var))) {
+    return(NA_real_)
+  }
+  sum(temp_var * weighting, na.rm = TRUE) / sum(weighting, na.rm = TRUE)
+}
+
+cti_unwmean <- function(temp_var, max_na_prop = 0.4) {
+  if (mean(is.na(temp_var)) >= max_na_prop) {
+    return(NA_real_)
+  }
+  mean(temp_var, na.rm = TRUE)
+}
+
+
+
 # ______________________________________________
 ### .... 2.2.1. For the lower stratum flora ----
 # ______________________________________________
 
+nfi_lower_flora |>
+  dplyr::group_by(idp) |>
+  dplyr::summarise(
+    cti_covw_eive_lower = cti_wmean(eive_temperature, cover), # COVW : cover-weighted.
+    cti_invnw_eive_lower = cti_wmean(eive_temperature, 1/eive_temp_nw), # INVNW : inverse niche 
+    # width weighted.
+    cti_covinvnw_eive_lower = cti_wmean(eive_temperature, cover * (1/eive_temp_nw)),
+    cti_unw_eive_lower = cti_unwmean(eive_temperature), # UNW : un-weighted.
+    
+    cti_covw_clp_lower = cti_wmean(climplant_temperature, cover), # CLP = ClimPlant
+    cti_invnw_clp_lower = cti_wmean(climplant_temperature,
+                                    1/(climplant_temp_95p - climplant_temp_5p)),
+    cti_covinvnw_clp_lower = cti_wmean(climplant_temperature,
+                                       cover * (1/(climplant_temp_95p - climplant_temp_5p))),
+    cti_unw_clp_lower = cti_unwmean(climplant_temperature),
+    
+    cti_covw_ecp_lower = cti_wmean(ecoplant_temperature, cover), # ECP = EcoPlant
+    cti_unw_ecp_lower = cti_unwmean(ecoplant_temperature)
+  ) -> nfi_lower_cti
+summary(nfi_lower_cti) # 1237 NA for CLP and 3730 for ECP (270 and 368 when the prop. is > 66%).
 
-### With EIVE STI (species temperature indices) ???????
-nfi_lower_flora |> 
-  dplyr::group_by(idp) |> 
-  dplyr::summarise(cti_abw_eive_lower = (sum(abundance * eive_temperature)/
-                                           sum(abundance))) # ABW is for abundance-weighted.
-
-  
-# CTI de 3.68 pour idp == 200042:
-nfi_lower_flora |> 
-  dplyr::filter(idp == "200042") |> 
-  dplyr::select(idp, accepted_name, abundance, eive_temperature) |> 
-  dplyr::mutate(produit = abundance*eive_temperature) -> tt
-
-sum(tt$produit)/sum(tt$abundance) # 708.2209
 
 
-nfi_lower_flora |> 
-  dplyr::group_by(idp) |> 
-  dplyr::summarise(cti_abw_eive_lower = )
+# ___________________________________________
+### .... 2.2.2. For the herbaceous flora ----
+# ___________________________________________
 
+nfi_herba_flora |>
+  dplyr::group_by(idp) |>
+  dplyr::summarise(
+    cti_covw_eive_herba = cti_wmean(eive_temperature, cover), # COVW : cover-weighted.
+    cti_invnw_eive_herba = cti_wmean(eive_temperature, 1/eive_temp_nw), # INVNW : inverse niche 
+    # width weighted.
+    cti_covinvnw_eive_herba = cti_wmean(eive_temperature, cover * (1/eive_temp_nw)),
+    cti_unw_eive_herba = cti_unwmean(eive_temperature), # UNW : un-weighted.
+    
+    cti_covw_clp_herba = cti_wmean(climplant_temperature, cover), # CLP = ClimPlant
+    cti_invnw_clp_herba = cti_wmean(climplant_temperature,
+                                    1/(climplant_temp_95p - climplant_temp_5p)),
+    cti_covinvnw_clp_herba = cti_wmean(climplant_temperature,
+                                       cover * (1/(climplant_temp_95p - climplant_temp_5p))),
+    cti_unw_clp_herba = cti_unwmean(climplant_temperature),
+    
+    cti_covw_ecp_herba = cti_wmean(ecoplant_temperature, cover), # ECP = EcoPlant
+    cti_unw_ecp_herba = cti_unwmean(ecoplant_temperature)
+  ) -> nfi_herba_cti
+summary(nfi_herba_cti) # 630 NA for CLP and 4656 for ECP.
+
+
+
+# ________________________________________________
+### .... 2.2.3. Joining and exporting results ----
+# ________________________________________________
+
+### Creating a CTI only table (e.g. to create figure)___________________________
+nfi_cti <- dplyr::left_join(x = nfi_lower_cti, y = nfi_herba_cti, 
+                                     by = "idp", 
+                                     relationship = "one-to-one")
+
+
+### Enriching the plot tables___________________________________________________
+nfi_herba_plots <- dplyr::left_join(x = nfi_herba_plots, y = nfi_herba_cti, 
+                            by = "idp", 
+                            relationship = "one-to-one")
+nfi_lower_plots <- dplyr::left_join(x = nfi_lower_plots, y = nfi_lower_cti, 
+                            by = "idp", 
+                            relationship = "one-to-one")
+rm(nfi_herba_cti, nfi_lower_cti)
+
+
+### Exporting the CTI table_____________________________________________________
+readr::write_csv2(x = nfi_cti, 
+                  file = here::here("output", "tables", "nfi_cti.csv"))
 
 
 colnames(nfi_lower_flora)
+summary(nfi_cti)
 
 
 
 # nfi_herba_flora |>
 #   dplyr::group_by(idp) |>
-#   dplyr::summarise(total_abund = sum(abundance))
+#   dplyr::summarise(total_abund = sum(cover))
 
 
 
