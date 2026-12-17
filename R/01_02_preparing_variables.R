@@ -318,8 +318,8 @@ rm(nfi_herba_cti, nfi_lower_cti)
 
 
 ### Exporting the CTI table_____________________________________________________
-readr::write_csv2(x = nfi_cti, 
-                  file = here::here("output", "tables", "nfi_cti.csv"))
+# readr::write_csv2(x = nfi_cti, 
+#                   file = here::here("output", "tables", "nfi_cti.csv"))
 
 
 
@@ -336,16 +336,28 @@ res.cor.cti <- round(stats::cor(nfi_cti[2:ncol(nfi_cti)], use = "complete.obs",
 # To compute a matrix of correlation p-values:
 res.pcor.cti <- ggcorrplot::cor_pmat(x = nfi_cti[2:ncol(nfi_cti)], method = "spearman")
 
-ggcorrplot::ggcorrplot(res.cor.cti, type = "upper",
-                       outline.col = "white",
-                       ggtheme = ggplot2::theme_gray,
-                       colors = c("#6D9EC1", "white", "red"),
+res.corplot <- ggcorrplot::ggcorrplot(corr = res.cor.cti, 
+                       outline.col = "palevioletred3",
+                       ggtheme = ggplot2::theme_classic,
+                       colors = c("turquoise4", "white", "coral1"),
                        p.mat = res.pcor.cti,
-                       insig = "blank", 
+                       insig = "blank", # To empty non-significant correlations (note that it
+                       # doesn't work with mixed layout, i.e. with both upper and lower methods).
+                       cell.grid = TRUE, # To have numbers within cells and not at crossings.
+                       upper.method = "square",
                        lower.method = "number",
+                       lab_size = 4, # To set the size of labels (including numbers).
                        legend.title = "Spearman \ncorrelation \ncoefficient")
+# This code forces ggcorplot() to remove the variable names written on the diagonal:
+for (i in seq_along(res.corplot$layers)) {
+  l <- res.corplot$layers[[i]]
+  if (inherits(l$geom, "GeomText") && is.null(l$mapping$colour)) {
+    l$mapping$label <- quote("")   # No more text within the diagonal.
+  }
+}
+res.corplot
 
-### ASK MISTRAL??? ==> smaller numbers and no diag!!!
+
 
 colnames(nfi_lower_flora)
 summary(nfi_cti)
