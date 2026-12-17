@@ -330,47 +330,18 @@ rm(nfi_herba_cti, nfi_lower_cti)
 ##### .. 2.3. Analysing correlations among CTI ---------------------
 # ------------------------------------------------------------------ #
 
-# To compute the correlation matrix:
-res.cor.cti <- round(stats::cor(nfi_cti[2:ncol(nfi_cti)], use = "complete.obs", 
-                                method = "spearman"), 2)
-# To compute a matrix of correlation p-values:
-res.pcor.cti <- ggcorrplot::cor_pmat(x = nfi_cti[2:ncol(nfi_cti)], method = "spearman")
-
-res.corplot <- ggcorrplot::ggcorrplot(corr = res.cor.cti, 
-                       outline.col = "palevioletred3",
-                       ggtheme = ggplot2::theme_classic,
-                       colors = c("turquoise4", "white", "coral1"),
-                       p.mat = res.pcor.cti,
-                       insig = "blank", # To empty non-significant correlations (note that it
-                       # doesn't work with mixed layout, i.e. with both upper and lower methods).
-                       cell.grid = TRUE, # To have numbers within cells and not at crossings.
-                       upper.method = "square",
-                       lower.method = "number",
-                       lab_size = 4, # To set the size of labels (including numbers).
-                       legend.title = "Spearman \ncorrelation \ncoefficient")
-# This code forces ggcorplot() to remove the variable names written on the diagonal:
-for (i in seq_along(res.corplot$layers)) {
-  l <- res.corplot$layers[[i]]
-  if (inherits(l$geom, "GeomText") && is.null(l$mapping$colour)) {
-    l$mapping$label <- quote("")   # No more text within the diagonal.
-  }
-}
-res.corplot
-
-
-
-colnames(nfi_lower_flora)
-summary(nfi_cti)
-
-
-
-# nfi_herba_flora |>
-#   dplyr::group_by(idp) |>
-#   dplyr::summarise(total_abund = sum(cover))
-
-
-
-
+GGally::ggcorr(nfi_cti[2:ncol(nfi_cti)], 
+                          method = c("pairwise.complete.obs", "spearman"), 
+                          label = TRUE, # To have the coefficient values within the plot.
+                          label_alpha = TRUE, # For label transparency.
+                          label_round = 2, # For the number of digits.
+                          label_color = "khaki1",
+                          name = paste("Spearman's", "\U03C1"),
+                          low = "cyan4", mid = "white", high = "tomato2",
+                          layout.exp = 5,
+                          angle = 0,
+                          hjust = 1, 
+                          fontface = "bold")
 
 
 
@@ -379,11 +350,9 @@ summary(nfi_cti)
 ############### *********************************************** ################
 
 ###### TO DO LIST #####
-# (2) Group by IDP.
-# (3) Summarise to compute CTIs (across methods, with or without ABOND, and NW).
-# (4) NFI_traits ==> group by UNIQUE name, and compare STI correlation among methods (EIVE...).
-# (5) Extract MAT from ClimateEU.
-# (6) Extract time since DISTURBANCE??
+# (1) Extract MAT from ClimateEU.
+# (2) Extract time since DISTURBANCE??
+# (3) Produce proxies for STRUCTURE and TOPO and EXPO ???
 
 
 
