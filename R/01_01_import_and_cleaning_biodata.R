@@ -32,8 +32,8 @@ zip_file <- here::here("data/export_dataifn_2005_2025.zip")
 read.NFIdataset <- function (filename, zipfile) { # Custom function to import NFI files 
   # from the ZIP file!
   dt <- tibble::as.tibble(read.table(unz(zipfile, paste0(filename, ".csv")), 
-                                             header = TRUE, 
-                                             sep = ";", dec = ".", encoding = "UTF-8"))
+                                     header = TRUE, 
+                                     sep = ";", dec = ".", encoding = "UTF-8"))
   dt |> dplyr::select(!X) |> # Remove the X variable (error in the importation).
     dplyr::rename_with(tolower) |> # Change column names to lowercases. 
     dplyr::mutate(dplyr::across(where(is.character), factor)) |> 
@@ -68,8 +68,8 @@ nfi_ecology <- read.NFIdataset("ECOLOGIE", zip_file)
 tt <- readRDS(file = here::here("data/altitudes_IFN_2002_2025.rds"))
 tt |> dplyr::mutate(idp = as.factor(idp)) -> tt
 nfi_plots <- dplyr::left_join(x = nfi_plots, y = tt,
-                        by = "idp", keep = TRUE,
-                        relationship = "many-to-many") # To allow for multiple joins.
+                              by = "idp", keep = TRUE,
+                              relationship = "many-to-many") # To allow for multiple joins.
 
 nfi_plots |> dplyr::mutate(
   datepoint = as.Date(datepoint),
@@ -103,7 +103,7 @@ nfi_plots |> dplyr::filter(visite == 1, # Selects plots with complete survey pro
                            # unvegetated landcovers.
                            !(dc %in% c(1, 2, 3, 4)) # Drops plots that were clear-cut in the
                            # last 5 years.
-                           ) -> nfi_plots1
+) -> nfi_plots1
 summary(nfi_plots1) # It yields 116,538 plots. Some IDP (i.e. IDs) start with numbers that 
 # do not match the given campaign year (y). Those are plots that were not wooded 5 years
 # ago but now are wooded, and so they have now been sampled (in year y) but are given the
@@ -148,8 +148,8 @@ nfi_ecology |> dplyr::mutate(
 # ============================================================================ #
 
 nfi_plots2 <- dplyr::left_join(x = nfi_plots1, y = nfi_ecology, 
-                       by = "idp", keep = TRUE,
-                       relationship = "one-to-one") # To tell {dplyr} that each row in X
+                               by = "idp", keep = TRUE,
+                               relationship = "one-to-one") # To tell {dplyr} that each row in X
 # should only match one row in y.
 
 
@@ -165,7 +165,7 @@ nfi_plots2 |> dplyr::filter(
        month %in% c("05", "06", "07", "08", "09")) |
     (elevation >= 2000 &
        month %in% c("06", "07", "08"))
-  ) -> nfi_plots2
+) -> nfi_plots2
 
 
 ### Selecting plots as a function of other criteria_____________________________
@@ -173,7 +173,7 @@ nfi_plots2 |> dplyr::filter(
   !(obsdate %in% c(1, 2, 3)), # Drops plots that were frozen, snow-clad or flooded.
   !(obsveget %in% c(1, 2, 6)), # Drops plots that were disturbed by a fire, a storm, or a 
   # flood.
-  ) -> nfi_plots2
+) -> nfi_plots2
 
 
 ### Marginal formatting_________________________________________________________
@@ -199,7 +199,7 @@ nfi_plots2 |>
 nfi_flora |> dplyr::mutate(
   cd_ref = as.factor(cd_ref),
   abond = factor(abond, ordered = TRUE, levels = c("0", "1", "2", "3", "4", "5")),
-  ) |> 
+) |> 
   dplyr::select(!inco_flor) -> nfi_flora
 
 
@@ -207,7 +207,7 @@ nfi_flora |> dplyr::mutate(
 ### ...... 1.1.3.1. Filtering floristic data belonging to selected plots -----
 # ============================================================================ #
 
-tt <- nfi_plots2$idp.x
+tt <- nfi_plots2$idp
 nfi_flora |> dplyr::filter(idp %in% tt) -> nfi_flora2
 summary(nfi_flora2) # It yields ca. 1,552,000 plant observations.
 length(unique(nfi_flora2$idp)) # Belonging to 65,238 unique plots.
@@ -276,21 +276,21 @@ nfi_taxify_anomalies <- taxify::inspect(nfi_taxify) # Gives 251 anomalies that n
 ### Applying manual corrections for wrongful name resolutions___________________
 tt <- nfi_taxify
 tt[tt$input_name == "Abies bornmuelleriana", 
-            "accepted_name"] <- "Abies nordmanniana" # Homotypic synonym.
+   "accepted_name"] <- "Abies nordmanniana" # Homotypic synonym.
 tt[tt$input_name == "Allium coloratum", 
-            "accepted_name"] <- "Allium schoenoprasum" # Homotypic synonym.
+   "accepted_name"] <- "Allium schoenoprasum" # Homotypic synonym.
 tt[tt$input_name == "Astragalus sempervirens subsp. sempervirens", 
-            "accepted_name"] <- "Astragalus sempervirens subsp. sempervirens" # Curiousity.
+   "accepted_name"] <- "Astragalus sempervirens subsp. sempervirens" # Curiousity.
 tt[tt$input_name == "Clinopodium nepeta subsp. sylvaticum", 
-            "accepted_name"] <- "Clinopodium menthifolium" # Homotypic synonym.
+   "accepted_name"] <- "Clinopodium menthifolium" # Homotypic synonym.
 tt[tt$input_name == "Malva sylvestris var. sylvestris", 
-            "accepted_name"] <- "Malva sylvestris aggr." # Aggregated species.
+   "accepted_name"] <- "Malva sylvestris aggr." # Aggregated species.
 tt[tt$input_name == "Noccaea montana subsp. montana", 
-            "accepted_name"] <- "Noccaea montana aggr." # Aggregated species.
+   "accepted_name"] <- "Noccaea montana aggr." # Aggregated species.
 tt[tt$input_name == "Potentilla erecta subsp. erecta", 
-            "accepted_name"] <- "Potentilla erecta aggr." # Aggregated species.
+   "accepted_name"] <- "Potentilla erecta aggr." # Aggregated species.
 tt[tt$input_name == "Scrophularia oblongifolia", 
-            "accepted_name"] <- "Scrophularia umbrosa" # Homotypic synonym.
+   "accepted_name"] <- "Scrophularia umbrosa" # Homotypic synonym.
 # Taxa noted as "homotypic synonym" are usually replacing subspecies or varieties that do 
 # not exist in the EIVE but for which an homotypic synonym exist for the parental (higher 
 # order) taxon. In other cases, the taxon seems to be listed as an "aggregated species". 
@@ -300,61 +300,61 @@ tt[tt$input_name == "Scrophularia oblongifolia",
 # This 2nd batch of corrections is actually the fruit of an iterative checking process 
 # following the trait enrichment (cf. next section).
 tt[tt$input_name == "Allium oporinanthum", 
-            "accepted_name"] <- "Allium oleraceum aggr." # Aggregated species.
+   "accepted_name"] <- "Allium oleraceum aggr." # Aggregated species.
 tt[tt$input_name == "Aquilegia bernardii", 
-            "accepted_name"] <- "Aquilegia alpina" # Homotypic synonym.
+   "accepted_name"] <- "Aquilegia alpina" # Homotypic synonym.
 tt[tt$input_name == "Arenaria tetraquetra", 
-            "accepted_name"] <- "Arenaria aggregata" # Homotypic synonym.
+   "accepted_name"] <- "Arenaria aggregata" # Homotypic synonym.
 tt[tt$input_name == "Carex austroalpina", 
-            "accepted_name"] <- "Carex ferruginea aggr." # Aggregated species.
+   "accepted_name"] <- "Carex ferruginea aggr." # Aggregated species.
 tt[tt$input_name == "Carex mabilliana", 
-            "accepted_name"] <- "Carex halleriana" # Homotypic synonym.
+   "accepted_name"] <- "Carex halleriana" # Homotypic synonym.
 tt[tt$input_name == "Cerastium stenopetalum", 
-            "accepted_name"] <- "Cerastium arvense aggr." # Aggregated species.
+   "accepted_name"] <- "Cerastium arvense aggr." # Aggregated species.
 tt[tt$input_name == "Cerinthe tenuiflora", 
-            "accepted_name"] <- "Cerinthe glabra" # Homotypic synonym.
+   "accepted_name"] <- "Cerinthe glabra" # Homotypic synonym.
 tt[tt$input_name == "Circaea x intermedia",
-            "accepted_name"] <- "Circaea ×intermedia" # Difference between "x " and "×".
+   "accepted_name"] <- "Circaea ×intermedia" # Difference between "x " and "×".
 tt[tt$input_name == "Colchicum longifolium",
-            "accepted_name"] <- "Colchicum neapolitanum" # Homotypic synonym.
+   "accepted_name"] <- "Colchicum neapolitanum" # Homotypic synonym.
 tt[tt$input_name == "Colchicum multiflorum",
-            "accepted_name"] <- "Colchicum autumnale aggr." # Aggregated species.
+   "accepted_name"] <- "Colchicum autumnale aggr." # Aggregated species.
 tt[tt$input_name == "Cytisus ardoinoi",
-            "accepted_name"] <- "Cytisus ardoinii" # Misspelled taxon.
+   "accepted_name"] <- "Cytisus ardoinii" # Misspelled taxon.
 tt[tt$input_name == "Dianthus pyrenaicus",
-            "accepted_name"] <- "Dianthus deltoides" # Homotypic synonym.
+   "accepted_name"] <- "Dianthus deltoides" # Homotypic synonym.
 tt[tt$input_name == "Festuca ochroleuca subsp. ochroleuca",
-            "accepted_name"] <- "Festuca ovina aggr." # Aggregated species.
+   "accepted_name"] <- "Festuca ovina aggr." # Aggregated species.
 tt[tt$input_name == "Galium arenarium",
-            "accepted_name"] <- "Galium mollugo aggr." # Aggregated species.
+   "accepted_name"] <- "Galium mollugo aggr." # Aggregated species.
 tt[tt$input_name == "Genista lobelii",
-            "accepted_name"] <- "Genista aspalathoides" # Homotypic synonym.
+   "accepted_name"] <- "Genista aspalathoides" # Homotypic synonym.
 tt[tt$input_name == "Hieracium fragile",
-            "accepted_name"] <- "Hieracium glaucinum" # Homotypic synonym.
+   "accepted_name"] <- "Hieracium glaucinum" # Homotypic synonym.
 tt[tt$input_name == "Hieracium glaucinum subsp. fragile",
-            "accepted_name"] <- "Hieracium glaucinum" # Supraspecies.
+   "accepted_name"] <- "Hieracium glaucinum" # Supraspecies.
 tt[tt$input_name == "Larix x marschlinsii",
-            "accepted_name"] <- "Larix ×marschlinsii" # Hybrid status in the database.
+   "accepted_name"] <- "Larix ×marschlinsii" # Hybrid status in the database.
 tt[tt$input_name == "Ophrys arachnitiformis",
-            "accepted_name"] <- "Ophrys ×arachnitiformis" # Hybrid status in the database.
+   "accepted_name"] <- "Ophrys ×arachnitiformis" # Hybrid status in the database.
 tt[tt$input_name == "Phedimus stellatus",
-            "accepted_name"] <- "Sedum stellatum" # Homotypic synonym.
+   "accepted_name"] <- "Sedum stellatum" # Homotypic synonym.
 tt[tt$input_name == "Potamogeton x zizii",
-            "accepted_name"] <- "Potamogeton ×angustifolius" # Difference between "x " and "×".
+   "accepted_name"] <- "Potamogeton ×angustifolius" # Difference between "x " and "×".
 tt[tt$input_name == "Reseda jacquinii",
-            "accepted_name"] <- "Reseda phyteuma" # Homotypic synonym.
+   "accepted_name"] <- "Reseda phyteuma" # Homotypic synonym.
 tt[tt$input_name == "Rosa x pervirens",
-            "accepted_name"] <- "Rosa ×pervirens" # Difference between "x " and "×".
+   "accepted_name"] <- "Rosa ×pervirens" # Difference between "x " and "×".
 tt[tt$input_name == "Salvia x sylvestris",
-            "accepted_name"] <- "Salvia ×sylvestris" # Difference between "x " and "×".
+   "accepted_name"] <- "Salvia ×sylvestris" # Difference between "x " and "×".
 tt[tt$input_name == "Saxifraga cuneifolia subsp. robusta",
-            "accepted_name"] <- "Saxifraga cuneifolia" # No subspecies.
+   "accepted_name"] <- "Saxifraga cuneifolia" # No subspecies.
 tt[tt$input_name == "Seseli longifolium subsp. longifolium",
-            "accepted_name"] <- "Seseli longifolium aggr." # Aggregated species.
+   "accepted_name"] <- "Seseli longifolium aggr." # Aggregated species.
 tt[tt$input_name == "Taraxacum officinale",
-            "accepted_name"] <- "Taraxacum sect. Taraxacum" # Aggregated species.
+   "accepted_name"] <- "Taraxacum sect. Taraxacum" # Aggregated species.
 tt[tt$input_name == "Thymelaea calycina",
-            "accepted_name"] <- "Thymelaea tinctoria" # Homotypic synonym.
+   "accepted_name"] <- "Thymelaea tinctoria" # Homotypic synonym.
 # All remaining taxa without EIVE values are either exotic species, bryophytes or, in rare cases,
 # rare species that are missing in the EIVE database.
 nfi_taxify1 <- tt
@@ -766,60 +766,74 @@ nfi_taxify_final |>
   dplyr::rename(ecoplant_temperature = t_tmoy_gegout_2006) |> 
   dplyr::rename(ecoplant_temp_min01 = t_tmin01_gegout_2006) -> nfi_taxify_final
 
+rm(climplant, climplant_taxify_anomalies, climplant2,
+   ecoplant, ecoplant_taxify_anomalies, ecoplant2,
+   missing_matches, tt, ttt, taxref_nfi_names,
+   nfi_taxify, nfi_taxify_anomalies, nfi_taxify1, nfi_taxify2, nfi_taxify3, nfi_taxify4)
+
+
+
+
+
+################# ******************************************** #################
+# ---------------------------------------------------------- #
+##### 3. Preparations to extract temperature time series #####
+# ---------------------------------------------------------- #
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 3.1. Preparing data for ClimateEU data extraction -------------------
+# ---------------------------------------------------------------------------- #
+
+nfi_plots2 |> 
+  dplyr::select(idp, dep, y_coord, x_coord, elevation) -> nfi_xyz
+
+colnames(nfi_plots2)
+summary(nfi_plots2)
+
+
+########### *-----------------------------------------------------* ############
+############### *********************************************** ################
+# ------------------------------------- #
+##### 4. Exporting cleaned datasets #####
+# ------------------------------------- #
+##### __________________________ #####
+# ---------------------------------------------------------------------------- #
+##### .. 4.1. NFI sub-datasets -----------------------------------------------
+# ---------------------------------------------------------------------------- #
+
+
+# ### Exporting the filtered NFI floristic records________________________________
+# readr::write_csv2(x = nfi_flora2, 
+#                   file = here::here("output", "tables", "nfi_flora_clean.csv"))
+# 
+# 
+# ### Exporting the filtered and enriched NFI plots_______________________________
+# readr::write_csv2(x = nfi_plots2, 
+#                   file = here::here("output", "tables", "nfi_plots_clean.csv"))
+# 
+# 
+# ### Exporting the plots XYZ coordinates (for the extracting climate data)_______
+# # nfi_plots2 |> 
+# #   dplyr::select(idp, x_coord, y_coord, elevation) -> tt # For ClimateEU, the CSR should
+# # probably be converted to WGS84 ?????????
+# # readr::write_csv2(x = tt, 
+# #                   file = here::here("output", "tables", "nfi_xyz_clean.csv"))
+# 
+# # readr::write_csv2(x = nfi_flora2, 
+# #                   file = here::here("output", "tables", "nfi_flora_clean.csv"))
+# 
+# 
+# ### Exporting the filtered and enriched NFI plots_______________________________
+# readr::write_csv2(x = nfi_taxify_final, 
+#                   file = here::here("output", "tables", "nfi_traits_clean.csv"))
+# summary(nfi_taxify_final)
+
 
 
 
 
 ########### *-----------------------------------------------------* ############
 ############### *********************************************** ################
-# ------------------------------------- #
-##### 3. Exporting cleaned datasets #####
-# ------------------------------------- #
-##### __________________________ #####
-# ---------------------------------------------------------------------------- #
-##### .. 3.1. NFI sub-datasets -----------------------------------------------
-# ---------------------------------------------------------------------------- #
-
-### Exporting the filtered NFI floristic records________________________________
-readr::write_csv2(x = nfi_flora2, 
-                  file = here::here("output", "tables", "nfi_flora_clean.csv"))
-
-
-### Exporting the filtered and enriched NFI plots_______________________________
-readr::write_csv2(x = nfi_plots2, 
-                  file = here::here("output", "tables", "nfi_plots_clean.csv"))
-
-
-### Exporting the plots XYZ coordinates (for the extracting climate data)_______
-nfi_plots2 |> 
-  dplyr::select(idp, x_coord, y_coord, elevation) -> tt # For ClimateEU, the CSR should
-# probably be converted to WGS84 ?????????
-# readr::write_csv2(x = tt, 
-#                   file = here::here("output", "tables", "nfi_xyz_clean.csv"))
- 
-# readr::write_csv2(x = nfi_flora2, 
-#                   file = here::here("output", "tables", "nfi_flora_clean.csv"))
-
-
-### Exporting the filtered and enriched NFI plots_______________________________
-readr::write_csv2(x = nfi_taxify_final, 
-                  file = here::here("output", "tables", "nfi_traits_clean.csv"))
-summary(nfi_taxify_final)
-
-
-##### TO DO§§§ -----
-# 3) Join with NFI flora.
-
-
-
-##### __________________________ #####
-# ---------------------------------------------------------------------------- #
-##### .. 2.2. COMPUTING STI -------------------------
-# ---------------------------------------------------------------------------- #
-
-
-
-
 ##### SEARCH CODES #####
 # nfi_taxify |> dplyr::filter(grepl("Festuca p", x = input_name, ignore.case = T)) |>
 #   dplyr::select(input_name, matched_name, accepted_name)
@@ -838,24 +852,3 @@ summary(nfi_taxify_final)
 # taxref |> dplyr::filter( # To search for a string in any column.
 #   dplyr::if_any(.cols = dplyr::everything(), ~ grepl('Bryophytes', .))) -> tt
 
-
-
-
-
-########### *-----------------------------------------------------* ############
-############### *********************************************** ################
-###### TODOLIST§§§ ####
-# (1) On garde d'abord les PLACETTE des années 2020-2025, et critères de sélection déjà 
-#     validés. CHECK
-# (2) On charge les FLORE et on ne garde que les relevés correspondant aux placettes 
-#     de (1). CHECK
-# (3) On associe les noms validés TAXREF à chaque taxon de sous-bois. CHECK
-# (4) On associe les noms validés EURO+MED PLANTBASE à chaque taxon de sous-bois.
-# (5) On extrait les EIVE pour chaque taxon.
-# (6) On extrait les valeurs CLIMPLANT pour chaque taxon. 
-# (XXX) On voit plus tard pour :
-#     (a) Les colonnes à garder et autres critères de sélection.
-#     (b) Les autres tables.
-# (XXX) On répète les étapes précédentes pour toutes les espèces (sous-bois + arbres) pour
-#       créer une BDD de bioindication pour TOUTES les espèces de l'IFN (quelle que soit 
-#       l'année).
