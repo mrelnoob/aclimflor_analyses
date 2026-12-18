@@ -355,7 +355,7 @@ GGally::ggcorr(nfi_cti[2:ncol(nfi_cti)],
 # ----------------------------------------------------- #
 ##### __________________________ #####
 # ---------------------------------------------------------------------------- #
-##### .. 3.1. Proxy of the canopy structure ----------------------------------
+##### .. 3.1. Data preparation -----------------------------------------------
 # ---------------------------------------------------------------------------- #
 # __________________________________________
 ### .... 3.1.1. Combining sub-variables ----
@@ -365,11 +365,79 @@ GGally::ggcorr(nfi_cti[2:ncol(nfi_cti)],
 # definition at some point or another. To be able to use them across years, we have to combine
 # them and, usually, simplify them. 
 
+### To easily access NFI metadata_______________________________________________
+source(here::here("R/imput_metadata_2025.R"))
 
 
-summary(nfi_plots)
+### For land use variables______________________________________________________
+nfi_plots |> 
+  dplyr::mutate(
+    usage = dplyr::case_when(
+      uta1 == "0" ~ "wood production",
+      uta1 == "2" ~ "park and leisure",
+      uta1 == "3" ~ "military",
+      uta1 == "5" ~ "regulated area",
+      uta1 == "6" ~ "agricultural",
+      uta1 == "8" ~ "soil and water protection",
+      uta1 %in% c("9", "X") ~ "none",
+      uta1 == "A" ~ "network line",
+      utip == "A" ~ "agricultural",
+      utip == "X" ~ "wood production"
+      )) -> nfi_plots
+
+
+### For forest cover area variables_____________________________________________
+nfi_plots |> 
+  dplyr::mutate(
+    forest_type = dplyr::case_when(
+      tm2 == "1" ~ "thicket",
+      tm2 == "2" ~ "copse",
+      tm2 == "3" ~ "wood",
+      tform == "1" ~ "copse",
+      tform == "2" ~ "wood")) -> nfi_plots
+
+
+### For hydrographical variables________________________________________________
+nfi_plots |> 
+  dplyr::mutate(
+    water_vicinity = dplyr::case_when(
+      obsriv == "0" ~ "none",
+      obsriv == "1" & is.na(obsriv2) ~ "undefined",
+      obsriv2 %in% c("1", "2") ~ "pond or lake",
+      obsriv2 == "3" ~ "wetland",
+      obsriv2 == "4" ~ "stream",
+      obsriv2 %in% c("5", "6") ~ "river",
+      typriv %in% c("1", "2") ~ "pond or lake",
+      typriv == "3" ~ "wetland",
+      typriv == "4" ~ "stream",
+      typriv %in% c("5", "6") ~ "river",
+      is.na(obsriv) & is.na(obsriv2) & is.na(typriv) ~ "none"
+      )) -> nfi_plots
+
+
+### For topographical variables_________________________________________________
+# nfi_plots |> 
+#   dplyr::mutate(
+#     TOPO = dplyr::case_when(
+#       obsriv == "0" ~ "none",
+#       is.na(obsriv) & is.na(obsriv2) & is.na(typriv) ~ "none"
+#       )) -> tt
+
+get.NFImetadata_2025("masque", units = FALSE) # Function to query NFI metadata.
+
+summary(nfi_plots$obsriv2)
+tt |> dplyr::filter(is.na(water_vicinity)) -> ttt
+summary(tt$campagne)
+
 colnames(nfi_plots)
 
+
+# ---------------------------------------------------------------------------- #
+##### .. 3.XX. Proxy of the canopy structure ----------------------------------
+# ---------------------------------------------------------------------------- #
+# __________________________________________
+### .... 3.XX.1. XXX ----
+# __________________________________________
 
 
 
