@@ -853,13 +853,13 @@ nfi_xyz2 |> tibble::as.tibble() |>
 #                   file = here::here("output", "tables", "nfi_plots_clean.csv"))
 # 
 # 
-### Exporting the plots XYZ coordinates (for the extracting climate data)_______
-readr::write_csv(x = nfi_xyz2,
-                  file = here::here("output", "tables", "nfi_xyz_wgs84.csv"))
-
-
-
-
+# ### Exporting the plots XYZ coordinates (for the extracting climate data)_______
+# readr::write_csv(x = nfi_xyz2,
+#                   file = here::here("output", "tables", "nfi_xyz_wgs84.csv"))
+# 
+# 
+# 
+# 
 # ### Exporting the filtered and enriched NFI plots_______________________________
 # readr::write_csv2(x = nfi_taxify_final, 
 #                   file = here::here("output", "tables", "nfi_traits_clean.csv"))
