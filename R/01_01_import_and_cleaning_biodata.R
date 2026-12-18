@@ -768,7 +768,7 @@ nfi_taxify_final |>
 
 rm(climplant, climplant_taxify_anomalies, climplant2,
    ecoplant, ecoplant_taxify_anomalies, ecoplant2,
-   missing_matches, tt, ttt, taxref_nfi_names,
+   missing_matches, tt, ttt, ttt2, taxref_nfi_names,
    nfi_taxify, nfi_taxify_anomalies, nfi_taxify1, nfi_taxify2, nfi_taxify3, nfi_taxify4)
 
 
@@ -783,12 +783,53 @@ rm(climplant, climplant_taxify_anomalies, climplant2,
 # ---------------------------------------------------------------------------- #
 ##### .. 3.1. Preparing data for ClimateEU data extraction -------------------
 # ---------------------------------------------------------------------------- #
+# ________________________________________________________
+### .... 3.1.1. Selecting columns for the input table ----
+# ________________________________________________________
 
 nfi_plots2 |> 
   dplyr::select(idp, dep, y_coord, x_coord, elevation) -> nfi_xyz
+# The ClimateEU software requires input tables that have 5 columns: 2 ID columns, latitude, 
+# longitude and elevation, in that specific order. In also means that the NFI coordinates 
+# in Lambert 93 (projected coordinates) need to be converted to WGS84 (geographic coordinates).
 
-colnames(nfi_plots2)
-summary(nfi_plots2)
+
+
+# _____________________________________________________
+### .... 3.1.2. Converting XY coordinates to WGS84 ----
+# _____________________________________________________
+
+### ...... 3.1.2.1. Creating a SpatVector object for {terra} -----------------
+# ============================================================================ #
+
+longlat <- cbind(nfi_xyz$x_coord, nfi_xyz$y_coord) # Unlike ClimateEU, terra requires a matrix
+# with X then Y (and not Y then X).
+
+xyz_pts <- terra::vect(x = longlat, # The object to be turned into a `SpatVector`.
+                   atts = nfi_xyz, # A data.frame with the attributes.
+                   crs = "EPSG:2154") # To define Lambert93 as current CRS.
+xyz_pts # As in {sf} objects, it contains a geometry, dimensions, extent and a CRS.
+
+
+
+### ...... 3.1.2.2. Transforming CRS (Lambert93 into WGS84) ------------------
+# ============================================================================ #
+xyz_pts <- terra::project(x = xyz_pts, "epsg:4326") # Conversion to the 2D version of WGS84 with
+# decimal degrees XY.
+
+
+### Converting results back into a dataframe____________________________________
+nfi_xyz2 <- cbind(data.frame(xyz_pts), terra::crds(xyz_pts))
+
+nfi_xyz2 |> tibble::as.tibble() |> 
+  dplyr::select(-(y_coord:x_coord)) |> 
+  dplyr::relocate(x, .after = dep) |> 
+  dplyr::relocate(y, .after = dep) |> 
+  dplyr::rename(lat_wgs84 = y,
+                long_wgs84 = x) -> nfi_xyz2
+
+
+
 
 
 ########### *-----------------------------------------------------* ############
@@ -812,17 +853,13 @@ summary(nfi_plots2)
 #                   file = here::here("output", "tables", "nfi_plots_clean.csv"))
 # 
 # 
-# ### Exporting the plots XYZ coordinates (for the extracting climate data)_______
-# # nfi_plots2 |> 
-# #   dplyr::select(idp, x_coord, y_coord, elevation) -> tt # For ClimateEU, the CSR should
-# # probably be converted to WGS84 ?????????
-# # readr::write_csv2(x = tt, 
-# #                   file = here::here("output", "tables", "nfi_xyz_clean.csv"))
-# 
-# # readr::write_csv2(x = nfi_flora2, 
-# #                   file = here::here("output", "tables", "nfi_flora_clean.csv"))
-# 
-# 
+### Exporting the plots XYZ coordinates (for the extracting climate data)_______
+readr::write_csv(x = nfi_xyz2,
+                  file = here::here("output", "tables", "nfi_xyz_wgs84.csv"))
+
+
+
+
 # ### Exporting the filtered and enriched NFI plots_______________________________
 # readr::write_csv2(x = nfi_taxify_final, 
 #                   file = here::here("output", "tables", "nfi_traits_clean.csv"))
